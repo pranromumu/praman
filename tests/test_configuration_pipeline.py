@@ -1,15 +1,11 @@
-import sys
-import os
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 import pytest
+
 from framework.config.environment import Environment
 from framework.config.settings import Settings
 
-# ─── Step 11: Configuration Pipeline Integration Tests ───────────────────
 
-def test_1_yaml_only_pipeline(monkeypatch, tmp_path):
-    """Test 1: YAML only -> firefox, 30000"""
+def test_yaml_configuration_loads_without_overrides(monkeypatch, tmp_path):
     yaml_content = """
 environments:
   staging:
@@ -18,20 +14,24 @@ environments:
     headless: true
     timeout: 30000
 """
+
     temp_file = tmp_path / "qa-engine.yaml"
-    temp_file.write_text(yaml_content)
-    
-    # Ensure no env vars or CLI args interfere
+    temp_file.write_text(yaml_content, encoding="utf-8")
+
     monkeypatch.delenv("PRAMAN_BROWSER", raising=False)
     monkeypatch.delenv("PRAMAN_TIMEOUT", raising=False)
-    
-    settings = Settings.from_config_file(str(temp_file), Environment.STAGING, cli_args=[])
-    
+
+    settings = Settings.from_config_file(
+        str(temp_file),
+        Environment.STAGING,
+        cli_args=[],
+    )
+
     assert settings.BROWSER == "firefox"
     assert settings.TIMEOUT == 30000
 
-def test_2_env_overrides_yaml_pipeline(monkeypatch, tmp_path):
-    """Test 2: YAML (chromium) + ENV (firefox) -> firefox"""
+
+def test_environment_overrides_yaml_configuration(monkeypatch, tmp_path):
     yaml_content = """
 environments:
   staging:
@@ -40,17 +40,22 @@ environments:
     headless: true
     timeout: 30000
 """
+
     temp_file = tmp_path / "qa-engine.yaml"
-    temp_file.write_text(yaml_content)
-    
+    temp_file.write_text(yaml_content, encoding="utf-8")
+
     monkeypatch.setenv("PRAMAN_BROWSER", "firefox")
-    
-    settings = Settings.from_config_file(str(temp_file), Environment.STAGING, cli_args=[])
-    
+
+    settings = Settings.from_config_file(
+        str(temp_file),
+        Environment.STAGING,
+        cli_args=[],
+    )
+
     assert settings.BROWSER == "firefox"
 
-def test_3_cli_overrides_env_pipeline(monkeypatch, tmp_path):
-    """Test 3: YAML (chromium) + ENV (firefox) + CLI (webkit) -> webkit"""
+
+def test_cli_overrides_environment_configuration(monkeypatch, tmp_path):
     yaml_content = """
 environments:
   staging:
@@ -59,17 +64,25 @@ environments:
     headless: true
     timeout: 30000
 """
+
     temp_file = tmp_path / "qa-engine.yaml"
-    temp_file.write_text(yaml_content)
-    
+    temp_file.write_text(yaml_content, encoding="utf-8")
+
     monkeypatch.setenv("PRAMAN_BROWSER", "firefox")
-    
-    settings = Settings.from_config_file(str(temp_file), Environment.STAGING, cli_args=["--browser", "webkit"])
-    
+
+    settings = Settings.from_config_file(
+        str(temp_file),
+        Environment.STAGING,
+        cli_args=["--browser", "webkit"],
+    )
+
     assert settings.BROWSER == "webkit"
 
-def test_4_partial_overrides_from_multiple_sources_pipeline(monkeypatch, tmp_path):
-    """Test 4: Different sources contribute different fields"""
+
+def test_partial_overrides_merge_values_from_multiple_sources(
+    monkeypatch,
+    tmp_path,
+):
     yaml_content = """
 environments:
   staging:
@@ -78,32 +91,30 @@ environments:
     headless: true
     timeout: 30000
 """
+
     temp_file = tmp_path / "qa-engine.yaml"
-    temp_file.write_text(yaml_content)
-    
-    # Clear all env vars first to ensure a clean slate
+    temp_file.write_text(yaml_content, encoding="utf-8")
+
     monkeypatch.delenv("PRAMAN_BASE_URL", raising=False)
     monkeypatch.delenv("PRAMAN_BROWSER", raising=False)
     monkeypatch.delenv("PRAMAN_HEADLESS", raising=False)
     monkeypatch.delenv("PRAMAN_TIMEOUT", raising=False)
-    
-    # ENV overrides HEADLESS
-    monkeypatch.setenv("PRAMAN_HEADLESS", "false")
-    
-    # CLI overrides BROWSER
-    settings = Settings.from_config_file(
-        str(temp_file), 
-        Environment.STAGING, 
-        cli_args=["--browser", "firefox"]
-    )
-    
-    assert settings.BASE_URL == "https://staging.client.com"  # From YAML
-    assert settings.BROWSER == "firefox"                     # From CLI
-    assert settings.HEADLESS is False                        # From ENV
-    assert settings.TIMEOUT == 30000                         # From YAML
 
-def test_5_invalid_final_config_rejected_pipeline(monkeypatch, tmp_path):
-    """Test 5: Invalid final configuration (ENV sets safari) -> ValueError"""
+    monkeypatch.setenv("PRAMAN_HEADLESS", "false")
+
+    settings = Settings.from_config_file(
+        str(temp_file),
+        Environment.STAGING,
+        cli_args=["--browser", "firefox"],
+    )
+
+    assert settings.BASE_URL == "https://staging.client.com"
+    assert settings.BROWSER == "firefox"
+    assert settings.HEADLESS is False
+    assert settings.TIMEOUT == 30000
+
+
+def test_invalid_final_configuration_is_rejected(monkeypatch, tmp_path):
     yaml_content = """
 environments:
   staging:
@@ -112,35 +123,128 @@ environments:
     headless: true
     timeout: 30000
 """
-    temp_file = tmp_path / "qa-engine.yaml"
-    temp_file.write_text(yaml_content)
-    
-    monkeypatch.setenv("PRAMAN_BROWSER", "safari")
-    
-    with pytest.raises(ValueError, match="BROWSER must be one of"):
-        Settings.from_config_file(str(temp_file), Environment.STAGING, cli_args=[])
 
-def test_6_valid_override_replaces_invalid_yaml_pipeline(monkeypatch, tmp_path):
-    """Test 6: Higher-priority valid value replaces lower-priority invalid value"""
+    temp_file = tmp_path / "qa-engine.yaml"
+    temp_file.write_text(yaml_content, encoding="utf-8")
+
+    monkeypatch.setenv("PRAMAN_BROWSER", "safari")
+
+    with pytest.raises(ValueError, match="BROWSER must be one of"):
+        Settings.from_config_file(
+            str(temp_file),
+            Environment.STAGING,
+            cli_args=[],
+        )
+
+
+def test_valid_override_replaces_invalid_yaml_value(monkeypatch, tmp_path):
     yaml_content = """
 environments:
   staging:
     base_url: "https://staging.client.com"
-    browser: safari  # Invalid in YAML
+    browser: safari
     headless: true
     timeout: 30000
 """
+
     temp_file = tmp_path / "qa-engine.yaml"
-    temp_file.write_text(yaml_content)
-    
-    # ENV overrides to firefox, CLI overrides to webkit
+    temp_file.write_text(yaml_content, encoding="utf-8")
+
     monkeypatch.setenv("PRAMAN_BROWSER", "firefox")
-    
+
     settings = Settings.from_config_file(
-        str(temp_file), 
-        Environment.STAGING, 
-        cli_args=["--browser", "webkit"]
+        str(temp_file),
+        Environment.STAGING,
+        cli_args=["--browser", "webkit"],
     )
-    
-    # The invalid safari was completely overwritten. Validation should pass.
+
     assert settings.BROWSER == "webkit"
+
+
+def test_browser_settings_load_through_configuration_pipeline(tmp_path):
+    yaml_content = """
+environments:
+  staging:
+    base_url: "https://staging.client.com"
+    headless: true
+    timeout: 30000
+    browser_settings:
+      viewport:
+        width: 1920
+        height: 1080
+      locale: "en-GB"
+      timezone_id: "Europe/London"
+      ignore_https_errors: true
+"""
+
+    config_file = tmp_path / "qa-engine.yaml"
+    config_file.write_text(yaml_content, encoding="utf-8")
+
+    settings = Settings.from_config_file(
+        str(config_file),
+        Environment.STAGING,
+        cli_args=[],
+    )
+
+    assert settings.BROWSER_SETTINGS.VIEWPORT_WIDTH == 1920
+    assert settings.BROWSER_SETTINGS.VIEWPORT_HEIGHT == 1080
+    assert settings.BROWSER_SETTINGS.LOCALE == "en-GB"
+    assert settings.BROWSER_SETTINGS.TIMEZONE_ID == "Europe/London"
+    assert settings.BROWSER_SETTINGS.IGNORE_HTTPS_ERRORS is True
+
+
+def test_browser_settings_defaults_through_configuration_pipeline(tmp_path):
+    yaml_content = """
+environments:
+  staging:
+    base_url: "https://staging.client.com"
+    headless: true
+    timeout: 30000
+"""
+
+    config_file = tmp_path / "qa-engine.yaml"
+    config_file.write_text(yaml_content, encoding="utf-8")
+
+    settings = Settings.from_config_file(
+        str(config_file),
+        Environment.STAGING,
+        cli_args=[],
+    )
+
+    assert settings.BROWSER_SETTINGS.VIEWPORT_WIDTH == 1280
+    assert settings.BROWSER_SETTINGS.VIEWPORT_HEIGHT == 720
+    assert settings.BROWSER_SETTINGS.LOCALE == "en-US"
+    assert settings.BROWSER_SETTINGS.TIMEZONE_ID == "UTC"
+    assert settings.BROWSER_SETTINGS.IGNORE_HTTPS_ERRORS is False
+
+
+def test_environment_viewport_override_preserves_yaml_height(
+    monkeypatch,
+    tmp_path,
+):
+    yaml_content = """
+environments:
+  staging:
+    base_url: "https://staging.client.com"
+    headless: true
+    timeout: 30000
+    browser_settings:
+      viewport:
+        width: 1920
+        height: 1080
+"""
+
+    config_file = tmp_path / "qa-engine.yaml"
+    config_file.write_text(yaml_content, encoding="utf-8")
+
+    monkeypatch.setenv("PRAMAN_BROWSER_VIEWPORT_WIDTH", "1366")
+    monkeypatch.delenv("PRAMAN_BROWSER_VIEWPORT_HEIGHT", raising=False)
+
+    settings = Settings.from_config_file(
+        str(config_file),
+        Environment.STAGING,
+        cli_args=[],
+    )
+
+    assert settings.BROWSER_SETTINGS.VIEWPORT_WIDTH == 1366
+    assert settings.BROWSER_SETTINGS.VIEWPORT_HEIGHT == 1080

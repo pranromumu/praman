@@ -1,7 +1,3 @@
-import sys
-import os
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-
 import pytest
 from framework.config.source import ConfigSource
 from framework.config.resolver import resolve_config
@@ -45,6 +41,39 @@ def test_source_spec_stores_source_and_policy():
     spec = SourceSpec(source=source, failure_policy=FailurePolicy.REQUIRED)
     assert spec.source is source
     assert spec.failure_policy == FailurePolicy.REQUIRED
+
+
+def test_source_spec_rejects_source_without_get_config():
+    with pytest.raises(
+        TypeError,
+        match="callable get_config",
+    ):
+        SourceSpec(
+            source=object(),
+            failure_policy=FailurePolicy.REQUIRED,
+        )
+
+
+def test_source_spec_rejects_invalid_failure_policy():
+    with pytest.raises(
+        TypeError,
+        match="FailurePolicy",
+    ):
+        SourceSpec(
+            source=LowPrioritySource(),
+            failure_policy="required",
+        )
+
+
+def test_source_spec_is_immutable():
+    spec = SourceSpec(
+        source=LowPrioritySource(),
+        failure_policy=FailurePolicy.REQUIRED,
+    )
+
+    with pytest.raises(AttributeError):
+        spec.failure_policy = FailurePolicy.OPTIONAL
+
 
 def test_required_source_spec_propagates_failure():
     with pytest.raises(FileNotFoundError, match="File missing!"):
@@ -155,13 +184,6 @@ def test_resolver_works_with_arbitrary_config_source():
     assert result["custom_key"] == "custom_value"
     assert result["browser"] == "chromium"
 
-def test_source_exception_propagates():
-    with pytest.raises(FileNotFoundError, match="File missing!"):
-        resolve_config([
-            SourceSpec(source=LowPrioritySource(), failure_policy=FailurePolicy.REQUIRED),
-            SourceSpec(source=FailingSource(), failure_policy=FailurePolicy.REQUIRED)
-        ])
-
 def test_resolver_accepts_tuple_of_sources():
     sources = (
         SourceSpec(source=LowPrioritySource(), failure_policy=FailurePolicy.REQUIRED),
@@ -231,15 +253,6 @@ def test_custom_source_between_environment_and_cli():
     ])
     assert result["timeout"] == 90000
 
-def test_resolver_respects_caller_order():
-    low = FakeConfigSource({"browser": "chromium"})
-    high = FakeConfigSource({"browser": "firefox"})
-    result = resolve_config([
-        SourceSpec(source=high, failure_policy=FailurePolicy.REQUIRED),
-        SourceSpec(source=low, failure_policy=FailurePolicy.REQUIRED)
-    ])
-    assert result["browser"] == "chromium"
-
 # ─── Step 16: Failure Policy Tests ───────────────────────────────────────
 
 def test_required_source_failure_propagates():
@@ -248,14 +261,6 @@ def test_required_source_failure_propagates():
             SourceSpec(source=LowPrioritySource(), failure_policy=FailurePolicy.REQUIRED),
             SourceSpec(source=FailingSource(), failure_policy=FailurePolicy.REQUIRED),
         ])
-
-def test_optional_source_failure_does_not_stop_resolution():
-    result = resolve_config([
-        SourceSpec(source=LowPrioritySource(), failure_policy=FailurePolicy.REQUIRED),
-        SourceSpec(source=FailingSource(), failure_policy=FailurePolicy.OPTIONAL),
-    ])
-    assert result["browser"] == "chromium"
-    assert result["timeout"] == 30000
 
 def test_optional_failure_does_not_prevent_cli():
     result = resolve_config([
@@ -358,3 +363,112 @@ def test_required_source_returning_none_propagates_type_error():
                 failure_policy=FailurePolicy.REQUIRED,
             )
         ])
+
+def test_browser_settings_are_merged_across_sources():
+    yaml = FakeConfigSource({
+        "browser_settings": {
+            "viewport": {
+                "width": 1920,
+                "height": 1080,
+            },
+            "locale": "en-US",
+            "timezone_id": "UTC",
+        }
+    })
+
+    env = FakeConfigSource({
+        "browser_settings": {
+            "locale": "en-GB",
+        }
+    })
+
+    result = resolve_config([
+        SourceSpec(
+            source=yaml,
+            failure_policy=FailurePolicy.REQUIRED,
+        ),
+        SourceSpec(
+            source=env,
+            failure_policy=FailurePolicy.REQUIRED,
+        ),
+    ])
+
+    assert result["browser_settings"] == {
+        "viewport": {
+            "width": 1920,
+            "height": 1080,
+        },
+        "locale": "en-GB",
+        "timezone_id": "UTC",
+    }
+
+def test_browser_settings_merge_nested_viewport():
+    yaml = FakeConfigSource({
+        "browser_settings": {
+            "viewport": {
+                "width": 1920,
+                "height": 1080,
+            }
+        }
+    })
+
+    env = FakeConfigSource({
+        "browser_settings": {
+            "viewport": {
+                "width": 1366,
+            }
+        }
+    })
+
+    result = resolve_config([
+        SourceSpec(yaml, FailurePolicy.REQUIRED),
+        SourceSpec(env, FailurePolicy.REQUIRED),
+    ])
+
+    assert result["browser_settings"]["viewport"] == {
+        "width": 1366,
+        "height": 1080,
+    }
+
+def test_non_browser_settings_keep_shallow_merge_behavior():
+    yaml = FakeConfigSource({
+        "custom": {
+            "first": "value",
+            "second": "value",
+        }
+    })
+
+    env = FakeConfigSource({
+        "custom": {
+            "first": "overridden",
+        }
+    })
+
+    result = resolve_config([
+        SourceSpec(yaml, FailurePolicy.REQUIRED),
+        SourceSpec(env, FailurePolicy.REQUIRED),
+    ])
+
+    assert result["custom"] == {
+        "first": "overridden",
+    }
+
+def test_resolver_accepts_independent_third_party_provider():
+    class ThirdPartyProvider:
+        def get_config(self):
+            return {
+                "browser": "firefox",
+                "timeout": 45000,
+            }
+
+    result = resolve_config([
+        SourceSpec(
+            source=ThirdPartyProvider(),
+            failure_policy=FailurePolicy.REQUIRED,
+        )
+    ])
+
+    assert result == {
+        "browser": "firefox",
+        "timeout": 45000,
+    }

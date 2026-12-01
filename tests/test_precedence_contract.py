@@ -1,8 +1,4 @@
-import sys
-import os
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-import pytest
 from framework.config.fake_source import FakeConfigSource
 from framework.config.source import ConfigSource
 from framework.config.source_spec import SourceSpec
@@ -95,7 +91,7 @@ def test_5_failure_policy_remains_independent(caplog):
     with caplog.at_level("WARNING"):
         result = resolve_config(specs)
         
-    # The optional failure didn't stop the pipeline, and CLI still overrode YAML
+    # The optional failure didn't stop the pipeline, and CLI still overrode YAML.
     assert result["browser"] == "webkit"
     assert result["timeout"] == 30000
     assert "Optional configuration source" in caplog.text

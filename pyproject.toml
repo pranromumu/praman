@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "praman"
 version = "0.1.0"
-description = "A modular Python QA automation framework for configuration management and browser automation."
+description = "A modular Python QA automation framework for browser and API testing, configuration management, and test evidence."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"

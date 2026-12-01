@@ -71,7 +71,10 @@ environments:
     monkeypatch.setenv("PRAMAN_CONFIG_FILE", str(config_file))
     monkeypatch.setenv("PRAMAN_ENVIRONMENT", "development")
 
-def test_pytest_fixture_provides_browser_page(local_praman_config, praman_page):
+def test_pytest_fixture_provides_browser_page(
+    local_praman_config,
+    praman_page,
+):
     praman_page.set_content(
         "<title>Praman Fixture Check</title><h1>Fixture Ready</h1>"
     )

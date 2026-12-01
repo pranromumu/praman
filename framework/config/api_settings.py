@@ -1,8 +1,12 @@
-﻿
-import re
+﻿import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
+
+from framework.http_headers import (
+    contains_control_characters,
+    is_valid_header_name,
+)
 
 
 @dataclass(frozen=True)
@@ -103,6 +107,11 @@ class ApiSettings:
                     "API header names must be non-empty strings."
                 )
 
+            if not is_valid_header_name(name):
+                raise ValueError(
+                    f"Invalid API header name: '{name}'."
+                )
+
             if not isinstance(value, str):
                 raise ValueError(
                     f"API header '{name}' must have a string value."
@@ -116,6 +125,14 @@ class ApiSettings:
             if "\r" in value or "\n" in value:
                 raise ValueError(
                     f"API header '{name}' cannot contain newline characters."
+                )
+
+            if contains_control_characters(
+                value,
+                allow_horizontal_tab=True,
+            ):
+                raise ValueError(
+                    f"API header '{name}' cannot contain control characters."
                 )
 
             normalized_name = name.casefold()

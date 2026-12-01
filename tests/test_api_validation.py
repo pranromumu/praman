@@ -138,6 +138,21 @@ def test_assert_json_field_rejects_wrong_value():
             "success",
         )
 
+def test_assert_json_field_does_not_expose_sensitive_values():
+    secret = "ExamplePassword123"
+    response = Mock()
+    response.json.return_value = {"password": secret}
+
+    with pytest.raises(AssertionError) as error:
+        ApiResponseValidator.assert_json_field(
+            response,
+            "password",
+            "ExpectedPassword456",
+        )
+
+    assert secret not in str(error.value)
+    assert "ExpectedPassword456" not in str(error.value)
+
 
 def test_assert_json_field_rejects_non_object_json():
     response = Mock()
@@ -233,6 +248,21 @@ def test_assert_header_rejects_wrong_value():
             "Content-Type",
             "application/json",
         )
+
+def test_assert_header_does_not_expose_sensitive_values():
+    secret = "Bearer ExampleSecretToken123"
+    response = Mock()
+    response.headers = {"Authorization": secret}
+
+    with pytest.raises(AssertionError) as error:
+        ApiResponseValidator.assert_header(
+            response,
+            "Authorization",
+            "Bearer ExpectedSecret456",
+        )
+
+    assert secret not in str(error.value)
+    assert "Bearer ExpectedSecret456" not in str(error.value)
 
 
 @pytest.mark.parametrize(
@@ -378,6 +408,22 @@ def test_assert_json_path_rejects_non_numeric_list_index():
         )
 
 
+def test_assert_json_path_rejects_non_decimal_list_index():
+    response = Mock()
+    response.json.return_value = {
+        "orders": [{"id": 101}]
+    }
+
+    with pytest.raises(
+        AssertionError,
+        match="Expected a numeric list index",
+    ):
+        ApiResponseValidator.assert_json_path(
+            response,
+            "orders.².id",
+            101,
+        )
+
 def test_assert_json_path_rejects_negative_list_index():
     response = Mock()
     response.json.return_value = {
@@ -433,6 +479,23 @@ def test_assert_json_path_rejects_wrong_value():
             "user.profile.email",
             "expected@example.com",
         )
+
+def test_assert_json_path_does_not_expose_sensitive_values():
+    secret = "ExampleAccessToken123"
+    response = Mock()
+    response.json.return_value = {
+        "user": {"access_token": secret}
+    }
+
+    with pytest.raises(AssertionError) as error:
+        ApiResponseValidator.assert_json_path(
+            response,
+            "user.access_token",
+            "ExpectedAccessToken456",
+        )
+
+    assert secret not in str(error.value)
+    assert "ExpectedAccessToken456" not in str(error.value)
 
 
 @pytest.mark.parametrize(

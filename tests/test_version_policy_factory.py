@@ -1,7 +1,3 @@
-import sys
-import os
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-
 import pytest
 from framework.compatibility.policies.version_policy_factory import VersionPolicyFactory
 from framework.compatibility.policies.version_selection import (
@@ -49,6 +45,19 @@ def test_5_empty_name_rejected(factory):
     with pytest.raises(ValueError, match="non-empty string"):
         factory.register_policy("   ", HighestVersionPolicy)
 
+def test_non_string_policy_name_rejected(factory):
+    with pytest.raises(ValueError, match="non-empty string"):
+        factory.register_policy(None, HighestVersionPolicy)
+
+    with pytest.raises(ValueError, match="non-empty string"):
+        factory.register_policy(123, HighestVersionPolicy)
+
+    with pytest.raises(ValueError, match="non-empty string"):
+        factory.create_policy(None)
+
+    with pytest.raises(ValueError, match="non-empty string"):
+        factory.create_policy(123)
+
 def test_6_invalid_or_abstract_class_rejected(factory):
     # Not a class
     with pytest.raises(ValueError, match="must be a type"):
@@ -75,8 +84,6 @@ def test_8_custom_policy_without_factory_modification(factory):
     # Verify it actually works
     assert policy.select_version([1, 2], [2, 3]) == 2
 
-# --- Step 83 Task 1 & 3 Tests ---
-
 def test_9_get_supported_policy_names():
     # Using the production factory builder which registers "highest" and "lowest"
     factory = build_version_policy_factory()
@@ -94,7 +101,6 @@ def test_10_supported_policy_names_returns_independent_list():
     # Verify the factory's internal state is unchanged
     assert factory.get_supported_policy_names() == ["highest", "lowest"]
 
-#Task 3 Tests
 def test_11_factory_is_policy_name_provider():
     factory = build_version_policy_factory()
     assert isinstance(factory, PolicyNameProvider)
@@ -106,4 +112,23 @@ def test_12_factory_registers_and_creates_additional_policy_name():
     factory.register_policy("middle", HighestVersionPolicy)
     assert factory.get_supported_policy_names() == ["middle"]
     policy = factory.create_policy("middle")
+    assert isinstance(policy, HighestVersionPolicy)
+
+def test_policy_names_are_trimmed():
+    factory = VersionPolicyFactory()
+
+    factory.register_policy(" highest ", HighestVersionPolicy)
+
+    policy = factory.create_policy(" highest ")
+
+    assert isinstance(policy, HighestVersionPolicy)
+    assert factory.get_supported_policy_names() == ["highest"]
+
+def test_policy_can_be_created_using_normalized_name():
+    factory = VersionPolicyFactory()
+
+    factory.register_policy(" highest ", HighestVersionPolicy)
+
+    policy = factory.create_policy("highest")
+
     assert isinstance(policy, HighestVersionPolicy)

@@ -70,7 +70,7 @@ def test_assert_json_schema_rejects_wrong_data_type():
 
     with pytest.raises(
         AssertionError,
-        match="is not of type 'integer'",
+        match="schema constraint 'type' was not satisfied",
     ):
         ApiResponseValidator.assert_json_schema(response, schema)
 
@@ -92,7 +92,7 @@ def test_assert_json_schema_rejects_unexpected_property():
 
     with pytest.raises(
         AssertionError,
-        match="Additional properties are not allowed",
+        match="schema constraint 'additionalProperties' was not satisfied",
     ):
         ApiResponseValidator.assert_json_schema(response, schema)
 
@@ -188,10 +188,9 @@ def test_assert_json_schema_rejects_invalid_array_item():
 
     with pytest.raises(
         AssertionError,
-        match="is not of type 'integer'",
+        match="schema constraint 'type' was not satisfied",
     ):
         ApiResponseValidator.assert_json_schema(response, schema)
-
 
 def test_assert_json_schema_accepts_nullable_property():
     response = Mock()
@@ -292,3 +291,98 @@ def test_assert_json_schema_supports_boolean_schemas(
     else:
         with pytest.raises(AssertionError):
             ApiResponseValidator.assert_json_schema(response, schema)
+
+def test_assert_json_schema_raises_import_error_when_dependency_missing(
+    monkeypatch,
+):
+    import builtins
+
+    original_import = builtins.__import__
+
+    def mock_import(name, *args, **kwargs):
+        if name == "jsonschema":
+            raise ModuleNotFoundError(
+                "No module named 'jsonschema'",
+                name="jsonschema",
+            )
+
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", mock_import)
+
+    response = Mock()
+    response.json.return_value = {"id": 101}
+
+    with pytest.raises(
+        ImportError,
+        match="JSON Schema validation requires the optional dependency",
+    ):
+        ApiResponseValidator.assert_json_schema(
+            response,
+            {"type": "object"},
+        )
+
+def test_assert_json_schema_accepts_valid_email_format():
+    response = Mock()
+    response.json.return_value = {
+        "email": "user@example.com",
+    }
+
+    schema = {
+        "type": "object",
+        "properties": {
+            "email": {
+                "type": "string",
+                "format": "email",
+            },
+        },
+        "required": ["email"],
+    }
+
+    ApiResponseValidator.assert_json_schema(response, schema)
+
+
+def test_assert_json_schema_rejects_invalid_email_format():
+    response = Mock()
+    response.json.return_value = {
+        "email": "not-an-email",
+    }
+
+    schema = {
+        "type": "object",
+        "properties": {
+            "email": {
+                "type": "string",
+                "format": "email",
+            },
+        },
+        "required": ["email"],
+    }
+
+    with pytest.raises(
+        AssertionError,
+        match="does not match the JSON Schema",
+    ):
+        ApiResponseValidator.assert_json_schema(response, schema)
+
+def test_assert_json_schema_does_not_expose_sensitive_response_values():
+    response = Mock()
+    response.json.return_value = {
+        "password": "ExampleSecret123",
+    }
+
+    schema = {
+        "type": "object",
+        "properties": {
+            "password": {"type": "integer"},
+        },
+    }
+
+    with pytest.raises(AssertionError) as exc_info:
+        ApiResponseValidator.assert_json_schema(response, schema)
+
+    message = str(exc_info.value)
+
+    assert "password" in message
+    assert "type" in message
+    assert "ExampleSecret123" not in message

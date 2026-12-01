@@ -1,10 +1,5 @@
-import sys
-import os
-import inspect
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-
 import pytest
-from framework.compatibility.policies.version_selection import HighestVersionPolicy # FIXED: Added missing import
+from framework.compatibility.policies.version_selection import HighestVersionPolicy
 from framework.compatibility.registry import CompatibilityRegistry
 from framework.compatibility.v1_to_v2 import V1ToV2Adapter
 from framework.compatibility.negotiation import negotiate_contract

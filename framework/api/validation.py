@@ -67,8 +67,8 @@ class ApiResponseValidator:
 
         if actual_value != expected_value:
             raise AssertionError(
-                f"Expected JSON field '{field}' to be "
-                f"{expected_value!r}, but received {actual_value!r}."
+                f"Expected JSON field '{field}' to match "
+                "the expected value."
             )
 
     @staticmethod
@@ -105,8 +105,8 @@ class ApiResponseValidator:
 
         if actual_value != expected_value:
             raise AssertionError(
-                f"Expected response header '{name}' to be "
-                f"{expected_value!r}, but received {actual_value!r}."
+                f"Expected response header '{name}' to match "
+                "the expected value."
             )
 
     @staticmethod
@@ -150,7 +150,7 @@ class ApiResponseValidator:
                 actual_value = actual_value[part]
 
             elif isinstance(actual_value, list):
-                if not part.isdigit():
+                if not part.isdecimal():
                     raise AssertionError(
                         f"Expected a numeric list index at "
                         f"JSON path '{current_path}'."
@@ -174,8 +174,8 @@ class ApiResponseValidator:
 
         if actual_value != expected_value:
             raise AssertionError(
-                f"Expected JSON path '{path}' to be "
-                f"{expected_value!r}, but received {actual_value!r}."
+                f"Expected JSON path '{path}' to match "
+                "the expected value."
             )
 
     @staticmethod
@@ -194,7 +194,7 @@ class ApiResponseValidator:
         """
 
         try:
-            from jsonschema import Draft202012Validator
+            from jsonschema import Draft202012Validator, FormatChecker
             from jsonschema.exceptions import SchemaError
         except ModuleNotFoundError as exc:
             if exc.name == "jsonschema":
@@ -214,7 +214,10 @@ class ApiResponseValidator:
 
         data = ApiResponseValidator.assert_json(response)
 
-        validator = Draft202012Validator(schema)
+        validator = Draft202012Validator(
+            schema,
+            format_checker=FormatChecker(),
+        )
         errors = sorted(
             validator.iter_errors(data),
             key=lambda error: (
@@ -235,8 +238,16 @@ class ApiResponseValidator:
                     else:
                         error_path += f"[{part!r}]"
 
+                if isinstance(error.validator, str) and error.validator:
+                    reason = (
+                        f"schema constraint '{error.validator}' "
+                        "was not satisfied"
+                    )
+                else:
+                    reason = "schema validation failed"
+
                 error_messages.append(
-                    f"At {error_path}: {error.message}"
+                    f"At {error_path}: {reason}."
                 )
 
             details = "\n".join(

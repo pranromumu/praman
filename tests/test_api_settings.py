@@ -209,3 +209,141 @@ def test_api_settings_rejects_authorization_header_with_authentication():
                 },
             }
         )
+
+@pytest.mark.parametrize(
+    "auth_type",
+    [" BEARER ", "Bearer", "BEARER"],
+)
+def test_api_settings_normalizes_authentication_type(auth_type):
+    from framework.config.api_settings import ApiAuthenticationSettings
+
+    settings = ApiAuthenticationSettings(
+        TYPE=auth_type,
+        TOKEN_ENV="PRAMAN_API_TOKEN",
+    )
+
+    assert settings.TYPE == "bearer"
+
+
+@pytest.mark.parametrize(
+    "token_env, expected_message",
+    [
+        ("", "non-empty string"),
+        ("   ", "non-empty string"),
+        ("123TOKEN", "valid environment variable name"),
+        ("TOKEN-NAME", "valid environment variable name"),
+        ("TOKEN.NAME", "valid environment variable name"),
+        ("TOKEN NAME", "valid environment variable name"),
+    ],
+)
+def test_api_settings_rejects_invalid_token_environment_names(
+    token_env,
+    expected_message,
+):
+    from framework.config.api_settings import ApiAuthenticationSettings
+
+    with pytest.raises(ValueError, match=expected_message):
+        ApiAuthenticationSettings(
+            TYPE="bearer",
+            TOKEN_ENV=token_env,
+        )
+
+
+@pytest.mark.parametrize(
+    "authentication",
+    [
+        "invalid",
+        [],
+        123,
+    ],
+)
+def test_api_settings_rejects_non_dictionary_authentication(
+    authentication,
+):
+    with pytest.raises(
+        ValueError,
+        match="API authentication configuration must be a dictionary",
+    ):
+        ApiSettings.from_config({"authentication": authentication})
+
+def test_api_settings_rejects_unknown_authentication_fields():
+    with pytest.raises(
+        ValueError,
+        match="Unexpected API authentication field",
+    ):
+        ApiSettings.from_config(
+            {
+                "authentication": {
+                    "type": "bearer",
+                    "token_env": "PRAMAN_API_TOKEN",
+                    "password": "secret",
+                }
+            }
+        )
+
+
+def test_api_settings_rejects_missing_authentication_type():
+    with pytest.raises(
+        ValueError,
+        match="requires a 'type' field",
+    ):
+        ApiSettings.from_config(
+            {
+                "authentication": {
+                    "token_env": "PRAMAN_API_TOKEN",
+                }
+            }
+        )
+
+
+@pytest.mark.parametrize(
+    "authentication",
+    [
+        "invalid",
+        {},
+        123,
+    ],
+)
+def test_api_settings_direct_construction_rejects_invalid_authentication(
+    authentication,
+):
+    with pytest.raises(
+        ValueError,
+        match="ApiAuthenticationSettings instance or None",
+    ):
+        ApiSettings(AUTHENTICATION=authentication)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "value\x00invalid",
+        "value\x01invalid",
+        "value\x7finvalid",
+    ],
+)
+def test_api_settings_rejects_control_characters_in_header_values(value):
+    with pytest.raises(
+        ValueError,
+        match="cannot contain control characters",
+    ):
+        ApiSettings.from_config(
+            {"headers": {"X-Test": value}}
+        )
+
+
+def test_api_settings_allows_horizontal_tab_in_header_values():
+    settings = ApiSettings.from_config(
+        {"headers": {"X-Test": "value\twith-tab"}}
+    )
+
+    assert settings.HEADERS["X-Test"] == "value\twith-tab"
+
+def test_api_settings_rejects_empty_authentication_configuration():
+    with pytest.raises(
+        ValueError,
+        match="requires a 'type' field",
+    ):
+        ApiSettings.from_config(
+            {"authentication": {}}
+        )

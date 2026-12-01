@@ -34,7 +34,7 @@ def negotiate_contract(
     # 3. If versions mismatch, ask the registry for a direct adapter
     adapter_class = registry.get_adapter(source_version, target_version)
     
-    if adapter_class:
+    if adapter_class is not None:
         return adapter_class(client_source)
         
     # 4. If negotiation succeeded but adaptation failed, fail clearly

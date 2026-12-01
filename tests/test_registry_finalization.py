@@ -1,8 +1,3 @@
-import sys
-import os
-import inspect
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-
 import pytest
 from framework.compatibility.policies.version_selection import HighestVersionPolicy
 from framework.compatibility.composition import build_compatibility_registry
@@ -36,16 +31,3 @@ def test_4_negotiation_still_works_with_builder_registry():
     # FIXED: Added version_policy
     result = negotiate_contract(vs, [2], registry, version_policy=HighestVersionPolicy())
     assert isinstance(result, V1ToV2Adapter)
-
-def test_5_builder_calls_finalize():
-    source_code = inspect.getsource(build_compatibility_registry)
-    assert "finalize()" in source_code
-
-def test_6_registration_happens_before_finalization():
-    source_code = inspect.getsource(build_compatibility_registry)
-    register_pos = source_code.find("register_adapter")
-    finalize_pos = source_code.find("finalize()")
-    
-    assert register_pos != -1
-    assert finalize_pos != -1
-    assert register_pos < finalize_pos

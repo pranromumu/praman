@@ -1,7 +1,3 @@
-import sys
-import os
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-
 import pytest
 from framework.compatibility.registry import CompatibilityRegistry
 from framework.compatibility.v1_to_v2 import V1ToV2Adapter

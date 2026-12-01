@@ -12,8 +12,13 @@ permissions:
 
 jobs:
   test:
-    name: Python and Playwright tests
+    name: Python ${{ matrix.python-version }} and Playwright tests
     runs-on: ubuntu-24.04
+
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
 
     steps:
       - name: Check out repository
@@ -22,9 +27,11 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
           cache: pip
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: |
+            requirements.txt
+            pyproject.toml
 
       - name: Install Python dependencies
         run: python -m pip install -r requirements.txt
@@ -42,13 +49,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: praman-test-evidence
+          name: praman-test-evidence-python-${{ matrix.python-version }}
           path: |
             artifacts/praman-report.json
             artifacts/failures/
           if-no-files-found: warn
           retention-days: 14
-
 
   packaging:
     name: Build and verify distributions
@@ -95,54 +101,76 @@ jobs:
           assert not missing, (
               f'Source distribution is missing: {missing}'
           )
+
           print(
               f'PASS: {archives[0]} contains all required items '
               f'({len(names)} entries)'
           )
           "
 
-      - name: Create isolated verification environment
-        run: python -m venv /tmp/praman-verify-venv
+      - name: Create isolated wheel verification environment
+        run: python -m venv /tmp/praman-wheel-venv
 
       - name: Install built wheel
         run: |
-          /tmp/praman-verify-venv/bin/python -m pip install \
+          /tmp/praman-wheel-venv/bin/python -m pip install \
             dist/*.whl pytest
 
+      - name: Create isolated source verification environment
+        run: python -m venv /tmp/praman-sdist-venv
 
-      - name: Verify installed package and plugin
+      - name: Install built source distribution
+        run: |
+          /tmp/praman-sdist-venv/bin/python -m pip install \
+            dist/*.tar.gz pytest
+
+      - name: Verify installed wheel and pytest plugin
         run: |
           cd /tmp
-          /tmp/praman-verify-venv/bin/python -c "
+
+          /tmp/praman-wheel-venv/bin/python -c "
           import importlib.metadata as metadata
           import framework.api.session
           import framework.config.settings
+
           entry_points = metadata.entry_points(group='pytest11')
+
           assert any(
-              ep.name == 'praman' and ep.value == 'framework.pytest_plugin'
+              ep.name == 'praman'
+              and ep.value == 'framework.pytest_plugin'
               for ep in entry_points
           ), 'PRAMAN pytest plugin entry point was not found'
-          print('PASS: installed modules and pytest plugin entry point')
+
+          print('PASS: wheel modules and pytest plugin entry point')
           "
-      - name: Run external-client fixture smoke test
+
+      - name: Verify installed source distribution and pytest plugin
+        run: |
+          cd /tmp
+
+          /tmp/praman-sdist-venv/bin/python -c "
+          import importlib.metadata as metadata
+          import framework.api.session
+          import framework.config.settings
+
+          entry_points = metadata.entry_points(group='pytest11')
+
+          assert any(
+              ep.name == 'praman'
+              and ep.value == 'framework.pytest_plugin'
+              for ep in entry_points
+          ), 'PRAMAN pytest plugin entry point was not found'
+
+          print('PASS: sdist modules and pytest plugin entry point')
+          "
+
+      - name: Prepare external-client smoke tests
         run: |
           mkdir -p /tmp/praman-client-check
 
-          cat > /tmp/praman-client-check/qa-engine.yaml <<'YAML'
-          environments:
-            development:
-              base_url: "http://127.0.0.1:8000"
-              browser: chromium
-              headless: true
-              timeout: 5000
-              api:
-                authentication:
-                  type: bearer
-                  token_env: CLIENT_API_TOKEN
-          YAML
-
           cat > /tmp/praman-client-check/test_smoke.py <<'PYTHON'
           import json
+          import os
           import threading
           from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -173,9 +201,9 @@ jobs:
 
 
           @pytest.fixture(scope="session", autouse=True)
-          def local_api_server():
+          def local_api_server(tmp_path_factory):
               server = ThreadingHTTPServer(
-                  ("127.0.0.1", 8000),
+                  ("127.0.0.1", 0),
                   APIHandler,
               )
 
@@ -183,22 +211,57 @@ jobs:
                   target=server.serve_forever,
                   daemon=True,
               )
+
               thread.start()
 
-              yield
+              try:
+                  port = server.server_address[1]
 
-              server.shutdown()
-              server.server_close()
-              thread.join(timeout=5)
+                  config_file = (
+                      tmp_path_factory.getbasetemp() / "qa-engine.yaml"
+                  )
+
+                  config_file.write_text(
+                      f"""
+          environments:
+            development:
+              base_url: "http://127.0.0.1:{port}"
+              browser: chromium
+              headless: true
+              timeout: 5000
+              api:
+                authentication:
+                  type: bearer
+                  token_env: CLIENT_API_TOKEN
+          """,
+                      encoding="utf-8",
+                  )
+
+                  os.environ["PRAMAN_CONFIG_FILE"] = str(config_file)
+                  os.environ["PRAMAN_ENVIRONMENT"] = "development"
+                  os.environ["CLIENT_API_TOKEN"] = (
+                      "external-client-test-token"
+                  )
+
+                  yield
+
+              finally:
+                  server.shutdown()
+                  server.server_close()
+                  thread.join(timeout=5)
 
 
           def test_praman_page_fixture(praman_page):
               praman_page.set_content(
-                  "<title>PRAMAN Smoke Test</title><h1>PRAMAN Ready</h1>"
+                  "<title>PRAMAN Smoke Test</title>"
+                  "<h1>PRAMAN Ready</h1>"
               )
 
               assert praman_page.title() == "PRAMAN Smoke Test"
-              assert praman_page.locator("h1").inner_text() == "PRAMAN Ready"
+              assert (
+                  praman_page.locator("h1").inner_text()
+                  == "PRAMAN Ready"
+              )
 
 
           def test_praman_api_fixture(praman_api):
@@ -211,12 +274,23 @@ jobs:
               }
           PYTHON
 
+      - name: Install Chromium for wheel verification
+        run: |
+          /tmp/praman-wheel-venv/bin/python -m playwright install \
+            --with-deps chromium
+
+      - name: Run external-client tests against installed wheel
+        run: |
           cd /tmp/praman-client-check
 
-          export PRAMAN_CONFIG_FILE=/tmp/praman-client-check/qa-engine.yaml
-          export PRAMAN_ENVIRONMENT=development
-          export CLIENT_API_TOKEN=external-client-test-token
+          /tmp/praman-wheel-venv/bin/python -m pytest -q test_smoke.py
 
-          /tmp/praman-verify-venv/bin/python -m playwright install --with-deps chromium
+      - name: Install Chromium for source distribution verification
+        run: |
+          /tmp/praman-sdist-venv/bin/python -m playwright install chromium
 
-          /tmp/praman-verify-venv/bin/python -m pytest -q test_smoke.py
+      - name: Run external-client tests against installed source distribution
+        run: |
+          cd /tmp/praman-client-check
+
+          /tmp/praman-sdist-venv/bin/python -m pytest -q test_smoke.py

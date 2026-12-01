@@ -5,6 +5,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 import pytest
 from dataclasses import FrozenInstanceError
 from framework.config.settings import Settings
+from framework.config.browser_settings import BrowserSettings
 
 def test_1_complete_configuration():
     config = {
@@ -121,3 +122,192 @@ def test_settings_are_independent_of_input_config_mutations():
     assert settings.BROWSER == "firefox"
     assert settings.HEADLESS is True
     assert settings.TIMEOUT == 10000
+
+def test_browser_settings_default_in_main_settings():
+    settings = Settings(
+        BASE_URL="https://example.com",
+        HEADLESS=True,
+        TIMEOUT=30000,
+    )
+
+    assert settings.BROWSER_SETTINGS == BrowserSettings()
+
+def test_browser_settings_from_main_config():
+    config = {
+        "base_url": "https://example.com",
+        "headless": True,
+        "timeout": 30000,
+        "browser_settings": {
+            "viewport": {
+                "width": 1920,
+                "height": 1080,
+            },
+            "locale": "en-GB",
+            "timezone_id": "Europe/London",
+            "ignore_https_errors": True,
+        },
+    }
+
+    settings = Settings.from_config(config)
+
+    assert settings.BROWSER_SETTINGS.VIEWPORT_WIDTH == 1920
+    assert settings.BROWSER_SETTINGS.VIEWPORT_HEIGHT == 1080
+    assert settings.BROWSER_SETTINGS.LOCALE == "en-GB"
+    assert settings.BROWSER_SETTINGS.TIMEZONE_ID == "Europe/London"
+    assert settings.BROWSER_SETTINGS.IGNORE_HTTPS_ERRORS is True
+
+def test_main_config_rejects_explicit_null_browser_settings():
+    config = {
+        "base_url": "https://example.com",
+        "headless": True,
+        "timeout": 30000,
+        "browser_settings": None,
+    }
+
+    with pytest.raises(
+        ValueError,
+        match="browser_settings must be a dictionary",
+    ):
+        Settings.from_config(config)
+
+def test_invalid_browser_settings_rejected_by_main_settings():
+    config = {
+        "base_url": "https://example.com",
+        "headless": True,
+        "timeout": 30000,
+        "browser_settings": {
+            "viewport": {"width": 0},
+        },
+    }
+
+    with pytest.raises(ValueError, match="VIEWPORT_WIDTH"):
+        Settings.from_config(config)
+
+def test_main_settings_reject_invalid_browser_settings_type():
+    settings = Settings(
+        BASE_URL="https://example.com",
+        HEADLESS=True,
+        TIMEOUT=30000,
+        BROWSER_SETTINGS="invalid",
+    )
+
+    with pytest.raises(ValueError, match="BROWSER_SETTINGS"):
+        settings.validate()
+
+
+def test_unknown_configuration_field_is_rejected():
+    config = {
+        "base_url": "https://example.com",
+        "headless": True,
+        "timeout": 30000,
+        "unknown_option": "unexpected",
+    }
+
+    with pytest.raises(
+        ValueError,
+        match="Unexpected configuration field: 'unknown_option'",
+    ):
+        Settings.from_config(config)
+
+def test_main_settings_parses_api_bearer_authentication():
+    config = {
+        "base_url": "https://api.example.com",
+        "headless": True,
+        "timeout": 30000,
+        "api": {
+            "authentication": {
+                "type": "bearer",
+                "token_env": "PRAMAN_API_TOKEN",
+            }
+        },
+    }
+
+    settings = Settings.from_config(config)
+
+    assert settings.API.AUTHENTICATION is not None
+    assert settings.API.AUTHENTICATION.TYPE == "bearer"
+    assert (
+        settings.API.AUTHENTICATION.TOKEN_ENV
+        == "PRAMAN_API_TOKEN"
+    )
+
+
+def test_main_settings_parses_api_headers():
+    config = {
+        "base_url": "https://api.example.com",
+        "headless": True,
+        "timeout": 30000,
+        "api": {
+            "headers": {
+                "Accept": "application/json",
+                "X-Client": "praman",
+            }
+        },
+    }
+
+    settings = Settings.from_config(config)
+
+    assert dict(settings.API.HEADERS) == {
+        "Accept": "application/json",
+        "X-Client": "praman",
+    }
+
+
+def test_main_settings_rejects_invalid_api_authentication():
+    config = {
+        "base_url": "https://api.example.com",
+        "headless": True,
+        "timeout": 30000,
+        "api": {
+            "authentication": {
+                "type": "basic",
+                "token_env": "PRAMAN_API_TOKEN",
+            }
+        },
+    }
+
+    with pytest.raises(
+        ValueError,
+        match="Unsupported authentication type",
+    ):
+        Settings.from_config(config)
+
+
+@pytest.mark.parametrize(
+    "api_config",
+    [
+        "invalid",
+        [],
+        123,
+    ],
+)
+def test_main_settings_rejects_non_dictionary_api_configuration(
+    api_config,
+):
+    config = {
+        "base_url": "https://api.example.com",
+        "headless": True,
+        "timeout": 30000,
+        "api": api_config,
+    }
+
+    with pytest.raises(
+        ValueError,
+        match="API configuration must be a dictionary",
+    ):
+        Settings.from_config(config)
+
+
+def test_main_config_rejects_explicit_null_api_settings():
+    config = {
+        "base_url": "https://api.example.com",
+        "headless": True,
+        "timeout": 30000,
+        "api": None,
+    }
+
+    with pytest.raises(
+        ValueError,
+        match="api must be a dictionary",
+    ):
+        Settings.from_config(config)

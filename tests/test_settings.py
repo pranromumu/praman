@@ -6,6 +6,7 @@ import pytest
 import dataclasses
 from framework.config.environment import Environment
 from framework.config.settings import Settings
+from framework.config.browser_settings import BrowserSettings
 
 # ─── Existing Happy Path Tests ───────────────────────────────────────────
 
@@ -677,6 +678,42 @@ def test_from_config_valid_version_policy_is_applied():
     assert isinstance(settings, Settings)
     assert settings.VERSION_POLICY == "highest"
 
+
+@pytest.mark.parametrize(
+    ("policy", "expected"),
+    [
+        (" highest ", "highest"),
+        (" lowest ", "lowest"),
+    ],
+)
+def test_from_config_strips_version_policy_whitespace(policy, expected):
+    config = {
+        "base_url": "https://example.com",
+        "browser": "chromium",
+        "headless": True,
+        "timeout": 30000,
+        "version_policy": policy,
+    }
+
+    settings = Settings.from_config(config)
+
+    assert settings.VERSION_POLICY == expected
+
+def test_from_config_whitespace_only_version_policy_raises_error():
+    config = {
+        "base_url": "https://example.com",
+        "browser": "chromium",
+        "headless": True,
+        "timeout": 30000,
+        "version_policy": "   ",
+    }
+
+    with pytest.raises(
+        ValueError,
+        match="VERSION_POLICY must be a non-empty string",
+    ):
+        Settings.from_config(config)
+
 def test_from_config_invalid_browser_raises_error():
     config = {
         "base_url": "https://example.com",
@@ -856,3 +893,102 @@ def test_get_validation_errors_returns_multiple_errors_without_raising():
     assert any("BROWSER must be one of" in error for error in errors)
     assert any("HEADLESS must be a boolean" in error for error in errors)
     assert any("TIMEOUT must be an integer greater than 0" in error for error in errors)
+
+def test_get_validation_errors_rejects_unsupported_policy_without_provider():
+    settings = Settings(
+        BASE_URL="https://example.com",
+        VERSION_POLICY="middle",
+    )
+
+    errors = settings.get_validation_errors()
+
+    assert any(
+        "VERSION_POLICY must be one of" in error
+        for error in errors
+    )
+
+
+def test_get_validation_errors_accepts_custom_policy_provider():
+    class CustomProvider(PolicyNameProvider):
+        def get_supported_policy_names(self) -> list[str]:
+            return ["highest", "lowest", "middle"]
+
+    settings = Settings(
+        BASE_URL="https://example.com",
+        VERSION_POLICY="middle",
+    )
+
+    errors = settings.get_validation_errors(
+        policy_name_provider=CustomProvider()
+    )
+
+    assert not any(
+        "VERSION_POLICY must be one of" in error
+        for error in errors
+    )
+
+def test_settings_uses_default_browser_settings():
+    settings = Settings(
+        BASE_URL="https://example.com",
+    )
+
+    assert settings.BROWSER_SETTINGS == BrowserSettings()
+
+
+def test_from_config_loads_custom_browser_settings():
+    config = {
+        "base_url": "https://example.com",
+        "browser": "chromium",
+        "headless": True,
+        "timeout": 30000,
+        "browser_settings": {
+            "viewport": {
+                "width": 1920,
+                "height": 1080,
+            },
+            "locale": "en-GB",
+            "timezone_id": "Europe/London",
+            "ignore_https_errors": True,
+        },
+    }
+
+    settings = Settings.from_config(config)
+
+    assert settings.BROWSER_SETTINGS.VIEWPORT_WIDTH == 1920
+    assert settings.BROWSER_SETTINGS.VIEWPORT_HEIGHT == 1080
+    assert settings.BROWSER_SETTINGS.LOCALE == "en-GB"
+    assert settings.BROWSER_SETTINGS.TIMEZONE_ID == "Europe/London"
+    assert settings.BROWSER_SETTINGS.IGNORE_HTTPS_ERRORS is True
+
+
+def test_from_config_rejects_invalid_browser_settings():
+    config = {
+        "base_url": "https://example.com",
+        "browser": "chromium",
+        "headless": True,
+        "timeout": 30000,
+        "browser_settings": {
+            "viewport": {
+                "width": 0,
+            },
+        },
+    }
+
+    with pytest.raises(
+        ValueError,
+        match="VIEWPORT_WIDTH must be an integer greater than 0",
+    ):
+        Settings.from_config(config)
+
+
+def test_settings_rejects_invalid_browser_settings_instance():
+    settings = Settings(
+        BASE_URL="https://example.com",
+        BROWSER_SETTINGS={},
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="BROWSER_SETTINGS must be a BrowserSettings instance",
+    ):
+        settings.validate()

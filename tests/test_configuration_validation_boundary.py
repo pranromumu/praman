@@ -100,10 +100,18 @@ def test_10_custom_provider_accepts_middle():
     assert settings.VERSION_POLICY == "middle"
 
 def test_11_default_provider_still_rejects_middle():
-    config = {"base_url": "http://test.com", "headless": True, "timeout": 1000, "version_policy": "middle"}
-    
-    # Should fail because the default production factory only supports "highest" and "lowest"
-    with pytest.raises(ValueError, match="VERSION_POLICY must be one of"):
+    config = {
+        "base_url": "http://test.com",
+        "headless": True,
+        "timeout": 1000,
+        "version_policy": "middle",
+    }
+
+    # The default provider supports only "highest" and "lowest".
+    with pytest.raises(
+        ValueError,
+        match="VERSION_POLICY must be one of",
+    ):
         Settings.from_config(config)
 
 def test_from_config_reports_unknown_fields_and_invalid_values_together():

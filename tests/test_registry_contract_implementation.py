@@ -1,7 +1,3 @@
-import sys
-import os
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-
 import pytest
 from framework.compatibility.registry import CompatibilityRegistry
 from framework.compatibility.contracts.adapter_lookup import AdapterLookup
@@ -56,3 +52,35 @@ def test_5_adapter_lookup_remains_minimal():
     assert "get_adapter" in public_methods
     assert "register_adapter" not in public_methods
     assert "finalize" not in public_methods
+
+
+def test_boolean_versions_are_rejected():
+    registry = CompatibilityRegistry()
+
+    with pytest.raises(
+        ValueError,
+        match="must be integers",
+    ):
+        registry.register_adapter(True, 2, FakeAdapter)
+
+    with pytest.raises(
+        ValueError,
+        match="must be integers",
+    ):
+        registry.register_adapter(1, False, FakeAdapter)
+
+def test_boolean_lookup_versions_are_rejected():
+    registry = CompatibilityRegistry()
+    registry.register_adapter(1, 2, dict)
+
+    with pytest.raises(
+        ValueError,
+        match="source_version and target_version must be integers",
+    ):
+        registry.get_adapter(True, 2)
+
+    with pytest.raises(
+        ValueError,
+        match="source_version and target_version must be integers",
+    ):
+        registry.get_adapter(1, False)

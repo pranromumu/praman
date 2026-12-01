@@ -38,3 +38,12 @@ fresh-review/
 
 # Phase 2 distribution artifacts
 /dist-phase2/
+
+# Temporary distribution review artifacts
+/dist-review/
+
+# Playwright authentication state (contains cookies and session tokens)
+playwright/.auth/
+.auth/
+storage-state*.json
+auth-state*.json

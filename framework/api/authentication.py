@@ -1,7 +1,7 @@
-
 import os
 
 from framework.config.api_settings import ApiSettings
+from framework.http_headers import contains_control_characters
 
 
 def build_api_headers(settings: ApiSettings) -> dict[str, str]:
@@ -29,6 +29,11 @@ def build_api_headers(settings: ApiSettings) -> dict[str, str]:
         if "\r" in token or "\n" in token:
             raise ValueError(
                 "API authentication token cannot contain newline characters."
+            )
+
+        if contains_control_characters(token):
+            raise ValueError(
+                "API authentication token cannot contain control characters."
             )
 
         token = token.strip()

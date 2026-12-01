@@ -7,7 +7,8 @@ from framework.config.resolver import resolve_config
 from framework.config.pipeline_builder import build_standard_pipeline
 from framework.compatibility.policies.policy_name_provider import PolicyNameProvider
 from framework.compatibility.composition import build_version_policy_factory
-
+from framework.config.browser_settings import BrowserSettings
+from framework.http_headers import contains_control_characters
 
 @dataclass(frozen=True)
 class Settings:
@@ -22,6 +23,20 @@ class Settings:
     VERSION_POLICY: str = "highest"
     API: ApiSettings = field(default_factory=ApiSettings)
 
+    BROWSER_SETTINGS: BrowserSettings = field(
+        default_factory=BrowserSettings
+    )
+
+    def __post_init__(self) -> None:
+        """Normalize version policy after construction."""
+
+        if isinstance(self.VERSION_POLICY, str):
+            object.__setattr__(
+                self,
+                "VERSION_POLICY",
+                self.VERSION_POLICY.strip(),
+            )
+
     def get_validation_errors(
         self,
         policy_name_provider: PolicyNameProvider | None = None,
@@ -35,6 +50,13 @@ class Settings:
             )
         elif not self.BASE_URL.strip():
             errors.append("BASE_URL cannot be empty.")
+        elif any(
+            character.isspace()
+            for character in self.BASE_URL
+        ) or contains_control_characters(self.BASE_URL):
+            errors.append(
+                "BASE_URL cannot contain whitespace or control characters."
+            )
 
         supported_browsers = ["chromium", "firefox", "webkit"]
 
@@ -68,15 +90,28 @@ class Settings:
         if not isinstance(self.API, ApiSettings):
             errors.append("API must be an ApiSettings instance.")
 
+        if not isinstance(self.BROWSER_SETTINGS, BrowserSettings):
+            errors.append(
+                "BROWSER_SETTINGS must be a BrowserSettings instance."
+            )
+        else:
+            errors.extend(
+                self.BROWSER_SETTINGS.get_validation_errors()
+            )
+
         if (
             not isinstance(self.VERSION_POLICY, str)
             or not self.VERSION_POLICY.strip()
         ):
             errors.append("VERSION_POLICY must be a non-empty string.")
-        elif policy_name_provider is not None:
+        else:
+            if policy_name_provider is None:
+                policy_name_provider = build_version_policy_factory()
+
             supported_names = (
                 policy_name_provider.get_supported_policy_names()
             )
+
             if self.VERSION_POLICY not in supported_names:
                 errors.append(
                     f"VERSION_POLICY must be one of {supported_names}, "
@@ -121,6 +156,7 @@ class Settings:
             "browser",
             "version_policy",
             "api",
+            "browser_settings",
         }
         provided_fields = set(config.keys())
 
@@ -156,10 +192,32 @@ class Settings:
             mapped_config["BROWSER"] = config["browser"]
 
         if "version_policy" in config:
-            mapped_config["VERSION_POLICY"] = config["version_policy"]
+            value = config["version_policy"]
+            if isinstance(value, str):
+                value = value.strip()
+            mapped_config["VERSION_POLICY"] = value
 
         if "api" in config:
-            mapped_config["API"] = ApiSettings.from_config(config["api"])
+            api_config = config["api"]
+
+            if api_config is None:
+                raise ValueError(
+                    "api must be a dictionary when provided."
+                )
+
+            mapped_config["API"] = ApiSettings.from_config(api_config)
+
+        if "browser_settings" in config:
+            browser_config = config["browser_settings"]
+
+            if browser_config is None:
+                raise ValueError(
+                    "browser_settings must be a dictionary when provided."
+                )
+
+            mapped_config["BROWSER_SETTINGS"] = (
+                BrowserSettings.from_config(browser_config)
+            )
 
         settings = cls(**mapped_config)
 

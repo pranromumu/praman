@@ -1,4 +1,4 @@
-﻿# PRAMAN
+# PRAMAN
 
 **A modular Python QA automation framework for browser testing, configuration management, and extensible test integrations.**
 
@@ -6,7 +6,7 @@ PRAMAN provides a reusable foundation for teams and freelance QA engineers who w
 
 PRAMAN is designed to integrate into an existing client repository rather than require a separate, standalone SaaS platform.
 
-> **Development status:** PRAMAN is under active development. The local test suite and an external client test using the installed wheel have passed. A successful hosted GitHub Actions run was recorded for an earlier commit. Broader compatibility, production readiness, and release readiness have not yet been established.
+> **Development status:** PRAMAN is under active development. The latest verified local repository test suite passed with 1,059 tests and 2 skipped on 2026-11-29 (72.20 seconds). Previously recorded external-client smoke tests passed using both the installed wheel and source distribution, with 2 tests passing for each. Both distributions were independently installed and verified in isolated Python environments. An earlier hosted GitHub Actions run succeeded for an earlier commit. The current uncommitted changes have not yet been verified by a hosted CI run. Broader compatibility, production readiness, and release readiness have not yet been established.
 
 ## Current capabilities
 
@@ -34,37 +34,46 @@ The package declares its runtime dependencies in `pyproject.toml`. Pytest is ava
 
 There are two primary ways to work with PRAMAN.
 
-### Option 1: Set up the PRAMAN development repository
+### Option 1: Set Up the PRAMAN Development Repository
 
-Use this option if you want to contribute to PRAMAN, modify its source, or run its full test suite.
+Use this option if you want to contribute to PRAMAN, modify its source code, run the full test suite, or work on the framework itself.
 
-Clone the repository:
+**1. Clone the repository**
 
 ```powershell
 git clone https://github.com/pranromumu/praman.git
 cd praman
 ```
 
-Create and activate a virtual environment:
+**2. Create and activate a virtual environment**
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-Install the project in editable mode with development dependencies:
+**3. Install PRAMAN in editable mode with development dependencies**
 
 ```powershell
+python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 ```
 
-Install the Chromium browser binary:
+Editable mode allows changes to the PRAMAN source code to take effect without reinstalling the package.
+
+**4. Install the Playwright Chromium browser**
 
 ```powershell
 python -m playwright install chromium
 ```
 
-Run the tests:
+**5. Verify the installation**
+
+```powershell
+python -c "import framework; from importlib.metadata import version; print('PRAMAN', version('praman'), 'installation successful')"
+```
+
+**6. Run the test suite**
 
 ```powershell
 python -m pytest -q
@@ -82,10 +91,18 @@ Install the wheel into the client's active virtual environment:
 python -m pip install "C:\path\to\praman-0.1.0-py3-none-any.whl"
 ```
 
+Replace the example wheel path with the actual location of the supplied wheel.
+
 Install Pytest:
 
 ```powershell
 python -m pip install "pytest>=9.1.1"
+```
+
+Optional: Install the API schema validation dependency if your client project uses JSON Schema validation.
+
+```powershell
+python -m pip install "jsonschema>=4.23.0"
 ```
 
 Install the required Playwright browser:
@@ -93,8 +110,6 @@ Install the required Playwright browser:
 ```powershell
 python -m playwright install chromium
 ```
-
-Replace the example wheel path with the actual location of the supplied wheel.
 
 Once installed, the Pytest plugin is discovered through the package's registered `pytest11` entry point. Client projects do not need to copy PRAMAN's repository-level `conftest.py` to use the installed `praman_page` fixture.
 
@@ -157,9 +172,9 @@ Unknown configuration fields and missing required fields produce validation erro
 
 The standard configuration pipeline merges sources in this order:
 
-1. YAML configuration â€” required.
-2. Environment variables â€” optional.
-3. Command-line arguments â€” optional.
+1. YAML configuration — required.
+2. Environment variables — optional.
+3. Command-line arguments — optional.
 
 When multiple sources define the same setting, later sources override earlier ones. Failures from the required YAML source propagate; optional-source failures are logged and skipped.
 
@@ -169,8 +184,8 @@ The CLI configuration source recognizes these arguments:
 
 - `--base-url`
 - `--browser`
-- `--headless` â€” accepts `true` or `false`, case-insensitively.
-- `--timeout` â€” expects an integer.
+- `--headless` — accepts `true` or `false`, case-insensitively.
+- `--timeout` — expects an integer.
 - `--version-policy`
 
 The CLI source uses `parse_known_args()` so it can coexist with other command-line arguments. Invalid values are rejected by the relevant parsing or configuration-validation logic.
@@ -197,8 +212,8 @@ framework.pytest_plugin
 
 The plugin provides the `praman_page` fixture. It reads two environment variables:
 
-- `PRAMAN_CONFIG_FILE` â€” the path to the YAML configuration file.
-- `PRAMAN_ENVIRONMENT` â€” the environment key to load from that file.
+- `PRAMAN_CONFIG_FILE` — the path to the YAML configuration file.
+- `PRAMAN_ENVIRONMENT` — the environment key to load from that file.
 
 ### Configure the fixture on Windows
 
@@ -230,7 +245,7 @@ Run the test from the client repository:
 python -m pytest -v
 ```
 
-Pytest should discover the installed plugin and make `praman_page` available without a client-level copy of PRAMAN's root `conftest.py`.
+When PRAMAN is installed in the active Python environment, Pytest automatically discovers its registered plugin and makes `praman_page` available. The client project does not need a copy of PRAMAN's root `conftest.py`.
 
 The fixture creates a browser page using the selected configuration and manages its browser-session lifecycle. Tests can interact with the returned Playwright page using normal Playwright APIs.
 
@@ -248,7 +263,7 @@ See [API_TESTING.md](API_TESTING.md) for configuration, authentication, and usag
 
 ### Failure screenshots
 
-PRAMAN automatically attempts to capture a full-page screenshot when a test using the `praman_page` fixture fails during execution.
+PRAMAN automatically attempts to capture a full-page screenshot when a test using the `praman_page` or `praman_authenticated_page` fixture fails during execution.
 
 By default, screenshots are saved to:
 
@@ -262,8 +277,17 @@ To use a custom output directory, set the `PRAMAN_ARTIFACTS_DIR` environment var
 $env:PRAMAN_ARTIFACTS_DIR = "D:\client-project\test-artifacts"
 ```
 
-PRAMAN creates the output directory if it does not exist. If screenshot capture fails, PRAMAN reports the error without masking the original test failure. API-only tests that do not use `praman_page` do not trigger screenshot capture.
+PRAMAN creates the output directory if it does not exist. If screenshot capture fails, PRAMAN reports the error without masking the original test failure. API-only tests that do not use a browser-page fixture do not trigger browser screenshot capture.
 
+**Security notice:** Failure screenshots capture visible browser content and may contain passwords, authentication tokens, personal information, or other sensitive data. Use test accounts and non-production data, restrict access to generated artifacts, and review screenshots before sharing them. PRAMAN's text redaction does not sanitize screenshot images. Disable automatic screenshot capture when visual evidence should not be retained.
+
+To disable automatic failure screenshot capture, set:
+
+```powershell
+$env:PRAMAN_CAPTURE_FAILURE_SCREENSHOTS = "false"
+```
+
+Screenshot capture is enabled by default. Set this variable to `"true"` or omit it to keep the default behavior. Only `"true"` and `"false"` are accepted values.
 
 ## JSON test evidence report
 
@@ -288,7 +312,6 @@ python -m pytest -q
 
 PRAMAN creates the report directory if it does not exist. If report generation fails, PRAMAN prints an error message without replacing the original pytest exit status.
 
-
 ## Running the PRAMAN test suite
 
 From the PRAMAN development repository, with the development dependencies installed:
@@ -301,23 +324,28 @@ python -m pytest -q
 
 The following results have been observed during development:
 
-- **Local repository test suite:** 579 tests passed in the latest verified local run on 2026-10-30, using both `python -m pytest -q` and `pytest -q`.
-- **Source-distribution test suite:** 542 tests passed in the latest rebuilt source-distribution run.
-- **External client tests:** 2 tests passed using the installed wheel in an isolated Python environment.
-- **Plugin discovery:** Pytest reported `praman-0.1.0` when running the external client test.
-- **Hosted CI:** A successful GitHub Actions run was recorded for the earlier commit `5dbe6319bb5e2b99979e52f5a8fa5b2f8b35c9c9`.
+- **Local repository test suite:** 1,059 tests passed and 2 tests skipped in the latest verified full-suite run on 2026-11-29 (72.20 seconds), using `python -m pytest -q`.
+- **Wheel build and archive inspection:** The `praman-0.1.0` wheel was built successfully, and its required package modules and metadata were verified.
+- **Source-distribution build and archive inspection:** The `praman-0.1.0` source distribution was built successfully, and its required package modules, documentation, and tests were verified.
+- **Isolated installation:** The wheel and source distribution were installed separately into independent Python 3.12 virtual environments. Required module imports resolved from each environment's `site-packages`, pytest discovered the installed `praman-0.1.0` plugin, and dependency checks passed.
+- **External wheel client tests:** 2 tests passed using the installed wheel in an external client project. The tests exercised the browser and API fixtures.
+- **External source-distribution client tests:** 2 tests passed using the installed source distribution in a separate external client environment. The tests exercised the browser and API fixtures.
+- **Hosted CI:** A successful GitHub Actions run was recorded for an earlier commit `5dbe6319bb5e2b99979e52f5a8fa5b2f8b35c9c9`. This is historical evidence, not verification of the current uncommitted changes.
 
-The external wheel test validates the packaged plugin and fixture in that test environment. The hosted CI result predates the plugin commit and does not establish that the latest commit has passed hosted CI.
+The local repository test result verifies the current local test suite. The isolated installation and external-client results independently verify the built wheel and source distribution outside the PRAMAN source repository. The current CI workflow has been inspected, and its YAML and embedded smoke-test logic have been checked locally, but the revised workflow has not yet been verified by a hosted GitHub Actions run.
 
 These are recorded test results, not guarantees that every environment, browser version, or future run will behave identically.
 
 ## Continuous integration
 
-The workflow at `.github/workflows/ci.yml` runs on GitHub-hosted Ubuntu runners. It checks out the repository, sets up Python 3.12, installs dependencies, installs Chromium, and runs the Pytest suite.
+The workflow at `.github/workflows/ci.yml` runs on GitHub-hosted Ubuntu 24.04 runners. It is configured for pushes and pull requests targeting `main`, as well as manual dispatch, and grants the workflow read-only repository contents permission.
 
-The workflow is configured for pushes and pull requests targeting `main`, as well as manual dispatch.
+The workflow contains two jobs:
 
-A successful run on an earlier commit does not automatically verify subsequent changes. Each relevant change should be validated by its own test run or workflow result.
+- **Python and Playwright tests:** Runs the full pytest suite with Python 3.12 and 3.13, installs Chromium, and uploads PRAMAN test evidence.
+- **Build and verify distributions:** Uses Python 3.12 to build the wheel and source distribution, checks the source archive, installs each distribution into a separate virtual environment, verifies installed imports and pytest plugin discovery, and runs external-client smoke tests against both installed distributions.
+
+The current workflow has passed local structural and embedded-script checks. A successful run on an earlier commit does not automatically verify subsequent changes. The current workflow still requires a hosted GitHub Actions run before its CI results can be described as verified.
 
 ## Project structure
 
@@ -329,12 +357,20 @@ praman/
 |   `-- workflows/
 |       `-- ci.yml
 |-- framework/
+|   |-- api/                  # API client, authentication, and validation
 |   |-- browser/
-|   |-- compatibility/
-|   |-- config/
-|   |-- contracts/
-|   `-- pytest_plugin.py
-|-- tests/
+|   |   |-- components/       # Reusable browser components
+|   |   |-- pages/            # Page objects
+|   |   `-- session.py        # Browser session and context management
+|   |-- compatibility/        # Version negotiation and compatibility policies
+|   |-- config/               # Configuration sources, settings, and resolution
+|   |-- contracts/            # Framework interfaces and capability contracts
+|   |-- data/                 # Environment-specific test-data loading
+|   |-- reporting/            # Test evidence and sensitive-data redaction
+|   |-- http_headers.py       # HTTP header utilities
+|   |-- pytest_plugin.py      # Pytest fixtures and plugin integration
+|   `-- __init__.py
+|-- tests/                    # Development test suite
 |-- conftest.py
 |-- qa-engine.yaml
 |-- requirements.txt
@@ -361,7 +397,7 @@ Potential future development includes:
 - Integrations with source-control, issue-tracking, notification, and artifact-storage systems.
 - Improved client installation, packaging, and release workflows.
 
-These are roadmap items unless their implementation and behavior are independently verified.
+These items remain part of the roadmap until their implementation and behavior have been completed and independently verified.
 
 ## Contributing
 

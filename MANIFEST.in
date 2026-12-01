@@ -1,4 +1,6 @@
 include README.md
+include CLIENT_SETUP.md
+include API_TESTING.md
 include LICENSE
 include qa-engine.yaml
 include pytest.ini

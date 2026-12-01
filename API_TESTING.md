@@ -9,7 +9,7 @@ The fixture handles API configuration, request headers, authentication, and API 
 Before using API testing:
 
 - Install PRAMAN in your client project's Python environment.
-- Follow the client setup instructions in [README.md](README.md).
+- Follow the client setup instructions in [CLIENT_SETUP.md](CLIENT_SETUP.md).
 - Ensure your YAML configuration defines a valid `base_url` and `timeout` for the selected environment.
 - Ensure the API endpoint is accessible from the test environment.
 
@@ -19,7 +19,7 @@ For JSON Schema response validation, install the optional dependency:
 pip install "praman[api-schema]"
 ```
 
-This extra installs the `jsonschema` package required for Draft 2020-12 validation. It is not required for the other API client features.
+This installs the `jsonschema` package required for Draft 2020-12 validation. It is not required for the other API client features.
 
 ## 2. Configuration
 
