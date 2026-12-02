@@ -122,4 +122,72 @@ def parse_environment_variables(environ=None) -> dict:
     if browser_settings:
         overrides["browser_settings"] = browser_settings
 
+    # 7. AI settings
+    ai_settings = {}
+
+    ai_boolean_variables = {
+        "PRAMAN_AI_ENABLED": "enabled",
+        "PRAMAN_AI_ALLOW_EXTERNAL_DATA": "allow_external_data",
+    }
+
+    for env_name, config_name in ai_boolean_variables.items():
+        value = source.get(env_name)
+
+        if value is None:
+            continue
+
+        normalized_value = value.strip().lower()
+
+        if normalized_value == "true":
+            ai_settings[config_name] = True
+        elif normalized_value == "false":
+            ai_settings[config_name] = False
+        else:
+            raise ValueError(
+                f"Invalid value for {env_name}: '{value}'. "
+                "Expected 'true' or 'false' (case-insensitive)."
+            )
+
+    ai_string_variables = {
+        "PRAMAN_AI_PROVIDER": "provider",
+        "PRAMAN_AI_MODEL": "model",
+    }
+
+    for env_name, config_name in ai_string_variables.items():
+        value = source.get(env_name)
+
+        if value is not None:
+            ai_settings[config_name] = value
+
+    ai_integer_variables = {
+        "PRAMAN_AI_TIMEOUT_SECONDS": "timeout_seconds",
+        "PRAMAN_AI_MAX_EVIDENCE_EVENTS": "max_evidence_events",
+        "PRAMAN_AI_MAX_OUTPUT_TOKENS": "max_output_tokens",
+    }
+
+    for env_name, config_name in ai_integer_variables.items():
+        value = source.get(env_name)
+
+        if value is None:
+            continue
+
+        try:
+            parsed_value = int(value)
+        except ValueError:
+            raise ValueError(
+                f"Invalid value for {env_name}: '{value}'. "
+                "Expected a positive integer."
+            ) from None
+
+        if parsed_value <= 0:
+            raise ValueError(
+                f"Invalid value for {env_name}: '{value}'. "
+                "Expected a positive integer."
+            )
+
+        ai_settings[config_name] = parsed_value
+
+    if ai_settings:
+        overrides["ai"] = ai_settings
+
     return overrides

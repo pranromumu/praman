@@ -21,6 +21,13 @@ def test_no_environment_variables_returns_empty_dict(monkeypatch):
     monkeypatch.delenv("PRAMAN_BROWSER_LOCALE", raising=False)
     monkeypatch.delenv("PRAMAN_BROWSER_TIMEZONE_ID", raising=False)
     monkeypatch.delenv("PRAMAN_BROWSER_IGNORE_HTTPS_ERRORS", raising=False)
+    monkeypatch.delenv("PRAMAN_AI_ENABLED", raising=False)
+    monkeypatch.delenv("PRAMAN_AI_PROVIDER", raising=False)
+    monkeypatch.delenv("PRAMAN_AI_MODEL", raising=False)
+    monkeypatch.delenv("PRAMAN_AI_TIMEOUT_SECONDS", raising=False)
+    monkeypatch.delenv("PRAMAN_AI_MAX_EVIDENCE_EVENTS", raising=False)
+    monkeypatch.delenv("PRAMAN_AI_MAX_OUTPUT_TOKENS", raising=False)
+    monkeypatch.delenv("PRAMAN_AI_ALLOW_EXTERNAL_DATA", raising=False)
 
     result = parse_environment_variables()
 

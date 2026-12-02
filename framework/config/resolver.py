@@ -38,10 +38,12 @@ def resolve_config(sources: Iterable[SourceSpec]) -> dict:
     Optional sources are skipped when fetching, validating, or merging
     their configuration fails.
 
-    Browser settings are recursively merged.
+    Browser and AI settings are recursively merged.
     Other configuration keys retain shallow-merge behaviour.
     """
     merged_config = {}
+
+    nested_merge_keys = ("browser_settings", "ai")
 
     for spec in sources:
         try:
@@ -52,15 +54,19 @@ def resolve_config(sources: Iterable[SourceSpec]) -> dict:
             )
             config = copy.deepcopy(config)
 
-            browser_settings = _merge_nested_dicts(
-                merged_config.get("browser_settings", {}),
-                config.get("browser_settings", {}),
-            )
+            nested_settings = {
+                key: _merge_nested_dicts(
+                    merged_config.get(key, {}),
+                    config.get(key, {}),
+                )
+                for key in nested_merge_keys
+            }
 
             merged_config = {**merged_config, **config}
 
-            if browser_settings:
-                merged_config["browser_settings"] = browser_settings
+            for key, value in nested_settings.items():
+                if value:
+                    merged_config[key] = value
 
         except Exception as error:
             if spec.failure_policy == FailurePolicy.REQUIRED:

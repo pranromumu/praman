@@ -6,7 +6,7 @@ PRAMAN provides a reusable foundation for teams and freelance QA engineers who w
 
 PRAMAN is designed to integrate into an existing client repository rather than require a separate, standalone SaaS platform.
 
-> **Development status:** PRAMAN is under active development. The latest verified local repository test suite passed with 1,059 tests and 2 skipped on 2026-11-29 (72.20 seconds). Previously recorded external-client smoke tests passed using both the installed wheel and source distribution, with 2 tests passing for each. Both distributions were independently installed and verified in isolated Python environments. An earlier hosted GitHub Actions run succeeded for an earlier commit. The current uncommitted changes have not yet been verified by a hosted CI run. Broader compatibility, production readiness, and release readiness have not yet been established.
+> **Development status:** PRAMAN is under active development. The latest verified local repository test suite passed with 1,305 tests and 2 skipped on 2026-12-02 (85.01 seconds). The latest wheel and source distribution were independently built, installed, and verified in isolated Python environments. Both distributions passed their external-client smoke tests, with 2 tests passing for each. An earlier hosted GitHub Actions run succeeded for an earlier commit. The current uncommitted changes have not yet been verified by a hosted CI run. Broader compatibility, production readiness, and release readiness have not yet been established.
 
 ## Current capabilities
 
@@ -19,7 +19,7 @@ PRAMAN is designed to integrate into an existing client repository rather than r
 - **Automated tests:** Tests covering browser sessions, configuration, compatibility, contracts, and related framework behavior.
 - **Continuous integration:** A GitHub Actions workflow at `.github/workflows/ci.yml`.
 
-These capabilities describe the current implementation. AI-driven failure analysis, autonomous code fixes, approval workflows, and external service integrations remain future capabilities unless separately implemented and verified.
+These capabilities describe the current implementation. PRAMAN also provides optional AI-assisted analysis of completed test evidence through the standalone `praman-ai` command. Autonomous code fixes, repository-wide AI agents, and approval workflows remain future roadmap items.
 
 ## Requirements
 
@@ -312,6 +312,146 @@ python -m pytest -q
 
 PRAMAN creates the report directory if it does not exist. If report generation fails, PRAMAN prints an error message without replacing the original pytest exit status.
 
+## AI-assisted test analysis
+
+PRAMAN provides optional AI-assisted analysis of completed JSON test evidence. The analysis runs separately from pytest through the `praman-ai` command and currently supports the OpenAI provider.
+
+AI functionality is disabled by default. The core PRAMAN framework does not require the OpenAI SDK or an OpenAI API key.
+
+### Install the optional OpenAI dependency
+
+For a development repository installation:
+
+```powershell
+python -m pip install -e ".[ai-openai]"
+```
+
+For a client project where PRAMAN is already installed from a supplied wheel:
+
+```powershell
+python -m pip install "openai>=2.0.0"
+```
+
+The OpenAI SDK is optional. Installing PRAMAN without this dependency does not prevent core browser and API testing or access to the `praman-ai --help` command.
+
+### Configure AI analysis
+
+Add an `ai` section inside the selected environment in `qa-engine.yaml`.
+
+Example:
+
+```yaml
+environments:
+  development:
+    base_url: "https://dev.client.com"
+    headless: false
+    timeout: 30000
+
+    ai:
+      enabled: true
+      provider: "openai"
+      model: "YOUR_SUPPORTED_OPENAI_MODEL"
+      timeout_seconds: 30
+      max_evidence_events: 20
+      max_output_tokens: 1500
+      allow_external_data: true
+```
+
+Replace the model example with a model supported by your OpenAI account.
+
+**External data consent:** `enabled` and `allow_external_data` are separate settings. Both must be explicitly set to `true` before analysis can proceed. Only enable external data sharing when your organization has approved sending the filtered evidence to the configured provider.
+
+The following environment variables can override the corresponding YAML AI settings:
+
+| Environment variable | Purpose |
+|---|---|
+| `PRAMAN_AI_ENABLED` | Enable or disable AI analysis |
+| `PRAMAN_AI_PROVIDER` | Provider identifier |
+| `PRAMAN_AI_MODEL` | Provider model |
+| `PRAMAN_AI_TIMEOUT_SECONDS` | Request timeout |
+| `PRAMAN_AI_MAX_EVIDENCE_EVENTS` | Maximum evidence events |
+| `PRAMAN_AI_MAX_OUTPUT_TOKENS` | Maximum provider output tokens |
+| `PRAMAN_AI_ALLOW_EXTERNAL_DATA` | Explicit external-data consent |
+
+The configuration pipeline follows the standard precedence: YAML, environment variables, then command-line configuration overrides. The standalone AI command loads YAML and environment settings without applying pytest command-line arguments.
+
+### Configure the OpenAI API key
+
+Set the API key in the process environment. In PowerShell:
+
+```powershell
+$env:OPENAI_API_KEY = "YOUR_OPENAI_API_KEY"
+```
+
+Use your organization's approved secret-management mechanism in CI or production environments. Do not place API keys in YAML files, command-line arguments, test reports, or source control.
+
+The OpenAI provider reads the key directly from the environment when analysis starts.
+
+### Run AI analysis
+
+First, run the normal PRAMAN pytest suite:
+
+```powershell
+python -m pytest -q
+```
+
+Then configure the two environment variables required by the standalone AI command:
+
+```powershell
+$env:PRAMAN_CONFIG_FILE = "qa-engine.yaml"
+$env:PRAMAN_ENVIRONMENT = "development"
+```
+
+Run analysis against the completed JSON report:
+
+```powershell
+praman-ai analyze --report artifacts/praman-report.json
+```
+
+By default, the separate AI analysis report is written to:
+
+```text
+artifacts/praman-ai-report.json
+```
+
+To specify another output path:
+
+```powershell
+praman-ai analyze --report artifacts/praman-report.json --output artifacts/reports/ai-analysis.json
+```
+
+The input report and AI output must use different paths. PRAMAN writes the AI result separately and does not replace the original pytest report.
+
+### Evidence filtering and privacy
+
+Before external transmission, PRAMAN applies an evidence allowlist and limits the information included in the analysis request.
+
+The current filtering implementation:
+
+- Includes failed-test outcomes and bounded duration information.
+- Includes only approved browser and API evidence event types.
+- Retains selected fields such as HTTP method, status, duration, and constrained error type.
+- Limits the number of failed tests and evidence events.
+- Excludes raw failure messages, URLs, screenshots, timestamps, environment metadata, traceback content, source code, and credentials from the filtered request.
+
+Evidence is treated as untrusted input. Provider output is validated against PRAMAN's structured response contract before being written.
+
+### Analysis output and limitations
+
+The AI analysis report contains:
+
+- Provider and model identifiers.
+- Evidence-grounded observations.
+- Potential failure hypotheses with confidence values.
+- Recommended checks.
+- Analysis limitations.
+
+AI-generated hypotheses are suggestions, not confirmed root causes. Review them against the original test report and application behavior.
+
+AI analysis is an explicit operation performed after pytest as a separate command. Provider failures do not change the result or exit status of the completed pytest run. The standalone command returns a non-zero exit code if AI analysis fails. Provider error details are suppressed to reduce the risk of exposing sensitive information.
+
+PRAMAN does not automatically modify client source code, generate and execute tests, or apply AI-suggested fixes.
+
 ## Running the PRAMAN test suite
 
 From the PRAMAN development repository, with the development dependencies installed:
@@ -324,11 +464,12 @@ python -m pytest -q
 
 The following results have been observed during development:
 
-- **Local repository test suite:** 1,059 tests passed and 2 tests skipped in the latest verified full-suite run on 2026-11-29 (72.20 seconds), using `python -m pytest -q`.
+- **Local repository test suite:** 1,305 tests passed and 2 tests skipped in the latest verified full-suite run on 2026-12-02 (85.01 seconds), using `python -m pytest -q`.
 - **Wheel build and archive inspection:** The `praman-0.1.0` wheel was built successfully, and its required package modules and metadata were verified.
 - **Source-distribution build and archive inspection:** The `praman-0.1.0` source distribution was built successfully, and its required package modules, documentation, and tests were verified.
 - **Isolated installation:** The wheel and source distribution were installed separately into independent Python 3.12 virtual environments. Required module imports resolved from each environment's `site-packages`, pytest discovered the installed `praman-0.1.0` plugin, and dependency checks passed.
 - **External wheel client tests:** 2 tests passed using the installed wheel in an external client project. The tests exercised the browser and API fixtures.
+- **Phase 5 isolated distribution verification:** The wheel and source distribution were independently installed in clean Python 3.12 virtual environments. Core and AI imports, the `praman-ai --help` command, optional OpenAI SDK behavior, and dependency consistency checks passed. No live OpenAI API request was made.
 - **External source-distribution client tests:** 2 tests passed using the installed source distribution in a separate external client environment. The tests exercised the browser and API fixtures.
 - **Hosted CI:** A successful GitHub Actions run was recorded for an earlier commit `5dbe6319bb5e2b99979e52f5a8fa5b2f8b35c9c9`. This is historical evidence, not verification of the current uncommitted changes.
 

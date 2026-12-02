@@ -46,10 +46,32 @@ def parse_cli_arguments(args=None) -> dict:
         dest="browser_ignore_https_errors",
     )
 
+    # AI configuration
+    parser.add_argument("--ai-enabled", dest="ai_enabled")
+    parser.add_argument("--ai-provider", dest="ai_provider")
+    parser.add_argument("--ai-model", dest="ai_model")
+    parser.add_argument(
+        "--ai-timeout-seconds",
+        dest="ai_timeout_seconds",
+    )
+    parser.add_argument(
+        "--ai-max-evidence-events",
+        dest="ai_max_evidence_events",
+    )
+    parser.add_argument(
+        "--ai-max-output-tokens",
+        dest="ai_max_output_tokens",
+    )
+    parser.add_argument(
+        "--ai-allow-external-data",
+        dest="ai_allow_external_data",
+    )
+
     parsed_args, _ = parser.parse_known_args(args)
 
     overrides = {}
 
+    # General configuration overrides
     if parsed_args.base_url is not None:
         overrides["base_url"] = parsed_args.base_url
 
@@ -82,7 +104,7 @@ def parse_cli_arguments(args=None) -> dict:
     if parsed_args.version_policy is not None:
         overrides["version_policy"] = parsed_args.version_policy
 
-    # Build nested browser settings only from supplied arguments.
+    # Browser configuration
     browser_settings = {}
     viewport = {}
 
@@ -139,5 +161,76 @@ def parse_cli_arguments(args=None) -> dict:
 
     if browser_settings:
         overrides["browser_settings"] = browser_settings
+
+    # AI configuration
+    ai_settings = {}
+
+    ai_boolean_arguments = {
+        "ai_enabled": "enabled",
+        "ai_allow_external_data": "allow_external_data",
+    }
+
+    for argument_name, config_name in ai_boolean_arguments.items():
+        value = getattr(parsed_args, argument_name)
+
+        if value is None:
+            continue
+
+        normalized_value = value.strip().lower()
+
+        if normalized_value == "true":
+            ai_settings[config_name] = True
+        elif normalized_value == "false":
+            ai_settings[config_name] = False
+        else:
+            raise ValueError(
+                f"Invalid value for --{argument_name.replace('_', '-')}: "
+                f"'{value}'. Expected 'true' or 'false' "
+                "(case-insensitive)."
+            )
+
+    ai_string_arguments = {
+        "ai_provider": "provider",
+        "ai_model": "model",
+    }
+
+    for argument_name, config_name in ai_string_arguments.items():
+        value = getattr(parsed_args, argument_name)
+
+        if value is not None:
+            ai_settings[config_name] = value
+
+    ai_integer_arguments = {
+        "ai_timeout_seconds": "timeout_seconds",
+        "ai_max_evidence_events": "max_evidence_events",
+        "ai_max_output_tokens": "max_output_tokens",
+    }
+
+    for argument_name, config_name in ai_integer_arguments.items():
+        value = getattr(parsed_args, argument_name)
+
+        if value is None:
+            continue
+
+        option_name = f"--{argument_name.replace('_', '-')}"
+
+        try:
+            parsed_value = int(value)
+        except ValueError:
+            raise ValueError(
+                f"Invalid value for {option_name}: '{value}'. "
+                "Expected a positive integer."
+            ) from None
+
+        if parsed_value <= 0:
+            raise ValueError(
+                f"Invalid value for {option_name}: '{value}'. "
+                "Expected a positive integer."
+            )
+
+        ai_settings[config_name] = parsed_value
+
+    if ai_settings:
+        overrides["ai"] = ai_settings
 
     return overrides

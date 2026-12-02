@@ -143,6 +143,37 @@ jobs:
 
           print('PASS: wheel modules and pytest plugin entry point')
           "
+      - name: Verify AI package and CLI in installed wheel
+        run: |
+          cd /tmp
+
+          /tmp/praman-wheel-venv/bin/python -c "
+          import importlib.util
+          from importlib.metadata import entry_points
+
+          import framework.ai.cli
+          import framework.ai.evidence_filter
+          import framework.ai.models
+          import framework.ai.openai_provider
+          import framework.ai.provider
+          import framework.ai.registry
+
+          scripts = entry_points(group='console_scripts')
+
+          assert any(
+              ep.name == 'praman-ai'
+              and ep.value == 'framework.ai.cli:main'
+              for ep in scripts
+          ), 'PRAMAN AI CLI entry point was not found'
+
+          assert importlib.util.find_spec('openai') is None, (
+              'OpenAI SDK should not be required by the core wheel'
+          )
+
+          print('PASS: wheel AI modules, CLI entry point, optional SDK')
+          "
+
+          /tmp/praman-wheel-venv/bin/praman-ai --help
 
       - name: Verify installed source distribution and pytest plugin
         run: |
@@ -163,6 +194,37 @@ jobs:
 
           print('PASS: sdist modules and pytest plugin entry point')
           "
+      - name: Verify AI package and CLI in installed source distribution
+        run: |
+          cd /tmp
+
+          /tmp/praman-sdist-venv/bin/python -c "
+          import importlib.util
+          from importlib.metadata import entry_points
+
+          import framework.ai.cli
+          import framework.ai.evidence_filter
+          import framework.ai.models
+          import framework.ai.openai_provider
+          import framework.ai.provider
+          import framework.ai.registry
+
+          scripts = entry_points(group='console_scripts')
+
+          assert any(
+              ep.name == 'praman-ai'
+              and ep.value == 'framework.ai.cli:main'
+              for ep in scripts
+          ), 'PRAMAN AI CLI entry point was not found'
+
+          assert importlib.util.find_spec('openai') is None, (
+              'OpenAI SDK should not be required by the core sdist'
+          )
+
+          print('PASS: sdist AI modules, CLI entry point, optional SDK')
+          "
+
+          /tmp/praman-sdist-venv/bin/praman-ai --help
 
       - name: Prepare external-client smoke tests
         run: |

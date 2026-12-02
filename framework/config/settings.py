@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 
 from framework.config.api_settings import ApiSettings
+from framework.config.ai_settings import AISettings
 from framework.config.environment import Environment
 from framework.config.resolver import resolve_config
 from framework.config.pipeline_builder import build_standard_pipeline
@@ -22,6 +23,7 @@ class Settings:
     TIMEOUT: int = 30000
     VERSION_POLICY: str = "highest"
     API: ApiSettings = field(default_factory=ApiSettings)
+    AI: AISettings = field(default_factory=AISettings)
 
     BROWSER_SETTINGS: BrowserSettings = field(
         default_factory=BrowserSettings
@@ -89,6 +91,10 @@ class Settings:
 
         if not isinstance(self.API, ApiSettings):
             errors.append("API must be an ApiSettings instance.")
+        if not isinstance(self.AI, AISettings):
+            errors.append("AI must be an AISettings instance.")
+        else:
+            errors.extend(self.AI.get_validation_errors())
 
         if not isinstance(self.BROWSER_SETTINGS, BrowserSettings):
             errors.append(
@@ -157,6 +163,7 @@ class Settings:
             "version_policy",
             "api",
             "browser_settings",
+            "ai",
         }
         provided_fields = set(config.keys())
 
@@ -218,6 +225,15 @@ class Settings:
             mapped_config["BROWSER_SETTINGS"] = (
                 BrowserSettings.from_config(browser_config)
             )
+        if "ai" in config:
+            ai_config = config["ai"]
+
+            if ai_config is None:
+                raise ValueError(
+                    "ai must be a dictionary when provided."
+                )
+
+            mapped_config["AI"] = AISettings.from_config(ai_config)
 
         settings = cls(**mapped_config)
 
