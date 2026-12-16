@@ -124,14 +124,81 @@ jobs:
           /tmp/praman-sdist-venv/bin/python -m pip install \
             dist/*.tar.gz pytest
 
-      - name: Verify installed wheel and pytest plugin
+      - name: Verify installed wheel and Phase 6 modules
         run: |
           cd /tmp
 
           /tmp/praman-wheel-venv/bin/python -c "
+          import importlib
           import importlib.metadata as metadata
-          import framework.api.session
-          import framework.config.settings
+
+          modules = (
+              'framework.api.session',
+              'framework.config.settings',
+
+              'framework.agents',
+              'framework.agents.agent',
+              'framework.agents.context',
+              'framework.agents.external_data',
+              'framework.agents.models',
+              'framework.agents.planner',
+              'framework.agents.policies',
+              'framework.agents.provider',
+
+              'framework.approval',
+              'framework.approval.audit',
+              'framework.approval.engine',
+              'framework.approval.identity',
+              'framework.approval.models',
+              'framework.approval.policies',
+              'framework.approval.serialization',
+
+              'framework.audit',
+              'framework.audit.approval_validation',
+              'framework.audit.journal',
+              'framework.audit.models',
+              'framework.audit.protocols',
+              'framework.audit.serialization',
+              'framework.audit.sqlite_journal',
+              'framework.audit.verification',
+
+              'framework.execution',
+              'framework.execution._git',
+              'framework.execution.authorization',
+              'framework.execution.environment',
+              'framework.execution.models',
+              'framework.execution.policies',
+              'framework.execution.repository',
+              'framework.execution.serialization',
+              'framework.execution.snapshot',
+              'framework.execution.snapshot_manifest',
+              'framework.execution.snapshot_verifier',
+              'framework.execution.worker',
+              'framework.execution.worker.models',
+              'framework.execution.worker.protocols',
+              'framework.execution.worker.runner',
+              'framework.execution.worker.coordinator',
+              'framework.execution.worker.docker_client',
+              'framework.execution.worker.runtime',
+              'framework.execution.worker.docker_inspector',
+              'framework.execution.worker.host_inspector',
+
+              'framework.knowledge',
+              'framework.knowledge.chunking',
+              'framework.knowledge.ingestion',
+              'framework.knowledge.pipeline',
+              'framework.knowledge.retrieval',
+
+              'framework.repository',
+              'framework.repository.discovery',
+              'framework.repository.filesystem',
+              'framework.repository.inspection',
+              'framework.repository.models',
+              'framework.repository.policies',
+          )
+
+          for module in modules:
+              importlib.import_module(module)
 
           entry_points = metadata.entry_points(group='pytest11')
 
@@ -141,8 +208,12 @@ jobs:
               for ep in entry_points
           ), 'PRAMAN pytest plugin entry point was not found'
 
-          print('PASS: wheel modules and pytest plugin entry point')
+          print(
+              f'PASS: wheel imports all {len(modules)} verified modules '
+              'and exposes the pytest plugin'
+          )
           "
+
       - name: Verify AI package and CLI in installed wheel
         run: |
           cd /tmp
@@ -175,14 +246,81 @@ jobs:
 
           /tmp/praman-wheel-venv/bin/praman-ai --help
 
-      - name: Verify installed source distribution and pytest plugin
+      - name: Verify installed source distribution and Phase 6 modules
         run: |
           cd /tmp
 
           /tmp/praman-sdist-venv/bin/python -c "
+          import importlib
           import importlib.metadata as metadata
-          import framework.api.session
-          import framework.config.settings
+
+          modules = (
+              'framework.api.session',
+              'framework.config.settings',
+
+              'framework.agents',
+              'framework.agents.agent',
+              'framework.agents.context',
+              'framework.agents.external_data',
+              'framework.agents.models',
+              'framework.agents.planner',
+              'framework.agents.policies',
+              'framework.agents.provider',
+
+              'framework.approval',
+              'framework.approval.audit',
+              'framework.approval.engine',
+              'framework.approval.identity',
+              'framework.approval.models',
+              'framework.approval.policies',
+              'framework.approval.serialization',
+
+              'framework.audit',
+              'framework.audit.approval_validation',
+              'framework.audit.journal',
+              'framework.audit.models',
+              'framework.audit.protocols',
+              'framework.audit.serialization',
+              'framework.audit.sqlite_journal',
+              'framework.audit.verification',
+
+              'framework.execution',
+              'framework.execution._git',
+              'framework.execution.authorization',
+              'framework.execution.environment',
+              'framework.execution.models',
+              'framework.execution.policies',
+              'framework.execution.repository',
+              'framework.execution.serialization',
+              'framework.execution.snapshot',
+              'framework.execution.snapshot_manifest',
+              'framework.execution.snapshot_verifier',
+              'framework.execution.worker',
+              'framework.execution.worker.models',
+              'framework.execution.worker.protocols',
+              'framework.execution.worker.runner',
+              'framework.execution.worker.coordinator',
+              'framework.execution.worker.docker_client',
+              'framework.execution.worker.runtime',
+              'framework.execution.worker.docker_inspector',
+              'framework.execution.worker.host_inspector',
+
+              'framework.knowledge',
+              'framework.knowledge.chunking',
+              'framework.knowledge.ingestion',
+              'framework.knowledge.pipeline',
+              'framework.knowledge.retrieval',
+
+              'framework.repository',
+              'framework.repository.discovery',
+              'framework.repository.filesystem',
+              'framework.repository.inspection',
+              'framework.repository.models',
+              'framework.repository.policies',
+          )
+
+          for module in modules:
+              importlib.import_module(module)
 
           entry_points = metadata.entry_points(group='pytest11')
 
@@ -192,8 +330,12 @@ jobs:
               for ep in entry_points
           ), 'PRAMAN pytest plugin entry point was not found'
 
-          print('PASS: sdist modules and pytest plugin entry point')
+          print(
+              f'PASS: sdist imports all {len(modules)} verified modules '
+              'and exposes the pytest plugin'
+          )
           "
+
       - name: Verify AI package and CLI in installed source distribution
         run: |
           cd /tmp

@@ -228,6 +228,45 @@ def test_redacts_basic_authorization_header():
     assert result == "Authorization: [REDACTED]"
     assert "dXNlcjpwYXNzd29yZA==" not in result
 
+@pytest.mark.parametrize(
+    "authorization",
+    [
+        "authorization=Basic dXNlcjpwYXNzd29yZA==",
+        "Authorization=Basic dXNlcjpwYXNzd29yZA==",
+        "AUTHORIZATION=Basic dXNlcjpwYXNzd29yZA==",
+    ],
+)
+
+def test_redacts_basic_authorization_assignments(authorization):
+    result = redact_sensitive_data(authorization)
+
+    assert "dXNlcjpwYXNzd29yZA==" not in result
+    assert "[REDACTED]" in result
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (
+            '{"authorization": "Basic dXNlcjpwYXNzd29yZA=="}',
+            '{"authorization": "[REDACTED]"}',
+        ),
+        (
+            "{'authorization': 'Basic dXNlcjpwYXNzd29yZA=='}",
+            "{'authorization': '[REDACTED]'}",
+        ),
+    ],
+)
+
+
+def test_redacts_quoted_basic_authorization_preserving_quotes(
+    text,
+    expected,
+):
+    result = redact_sensitive_data(text)
+
+    assert result == expected
+    assert "dXNlcjpwYXNzd29yZA==" not in result
+
 
 def test_redacts_cookie_header():
     text = "Cookie: sessionid=secret123; csrftoken=secret456"

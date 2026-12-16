@@ -1,12 +1,12 @@
 # PRAMAN
 
-**A modular Python QA automation framework for browser testing, configuration management, and extensible test integrations.**
+**An extensible Python QA engineering platform for browser automation, API testing, evidence-driven quality analysis, and controlled AI-assisted testing workflows.**
 
-PRAMAN provides a reusable foundation for teams and freelance QA engineers who want to integrate browser automation into existing Python test projects. It uses Pytest and Playwright, supports YAML-based environment configuration, and provides an automatically loaded Pytest plugin with the `praman_page` fixture.
+PRAMAN provides a reusable foundation for QA engineers and development teams. Built around Pytest and Playwright, it combines browser automation, API testing, environment configuration, test evidence reporting, repository inspection, knowledge retrieval, and foundational AI-assisted planning and controlled execution capabilities. Its automatically loaded Pytest plugin provides the `praman_page` fixture.
 
 PRAMAN is designed to integrate into an existing client repository rather than require a separate, standalone SaaS platform.
 
-> **Development status:** PRAMAN is under active development. The latest verified local repository test suite passed with 1,305 tests and 2 skipped on 2026-12-02 (85.01 seconds). The latest wheel and source distribution were independently built, installed, and verified in isolated Python environments. Both distributions passed their external-client smoke tests, with 2 tests passing for each. An earlier hosted GitHub Actions run succeeded for an earlier commit. The current uncommitted changes have not yet been verified by a hosted CI run. Broader compatibility, production readiness, and release readiness have not yet been established.
+> **Development status:** PRAMAN is under active development. The latest verified local repository test suite passed with **3,047 tests passed and 29 skipped**. The wheel and source distribution were independently built, installed, and verified in isolated Python environments, including external-client smoke tests. The current Phase 6 changes have passed local test and packaging checks, but have not yet been verified by a hosted GitHub Actions run. Broader platform compatibility, production security, production readiness, and release readiness have not yet been established.
 
 ## Current capabilities
 
@@ -16,10 +16,17 @@ PRAMAN is designed to integrate into an existing client repository rather than r
 - **Configuration overrides:** YAML, environment-variable, and command-line configuration sources.
 - **Configuration validation:** Validation of required fields, supported browser names, positive timeouts, and version-policy values.
 - **Extensible architecture:** Configuration sources, contracts, dependency injection, version negotiation, normalization, and registry-related components.
-- **Automated tests:** Tests covering browser sessions, configuration, compatibility, contracts, and related framework behavior.
-- **Continuous integration:** A GitHub Actions workflow at `.github/workflows/ci.yml`.
+- **Repository inspection:** Foundational repository discovery, Git-aware verification, and controlled snapshot creation.
+- **Knowledge management:** Local knowledge ingestion, chunking, and retrieval foundations.
+- **AI QA agent:** Local-first deterministic planning with optional provider integration and explicit external-data controls.
+- **Approval and audit:** Approval workflows, audit records, and one-time execution authorization foundations.
+- **Controlled execution:** Execution contracts, worker orchestration, and preliminary runtime-inspection components.
+- **Automated tests:** Tests covering browser sessions, configuration, compatibility, security controls, agents, knowledge, repository verification, approval, audit, and execution foundations.
+- **Continuous integration:** A GitHub Actions workflow at `.github/workflows/ci.yml` that runs tests and verifies wheel and source-distribution packaging.
 
-These capabilities describe the current implementation. PRAMAN also provides optional AI-assisted analysis of completed test evidence through the standalone `praman-ai` command. Autonomous code fixes, repository-wide AI agents, and approval workflows remain future roadmap items.
+These capabilities represent implemented foundations, not a claim of production-ready autonomous execution. In particular, a production execution backend and independently verified operating-system-level workload isolation have not yet been established.
+
+PRAMAN also provides optional AI-assisted analysis of completed test evidence through the standalone `praman-ai` command. This existing analysis feature is separate from the AI QA agent and its planning and controlled-execution architecture.
 
 ## Requirements
 
@@ -464,7 +471,7 @@ python -m pytest -q
 
 The following results have been observed during development:
 
-- **Local repository test suite:** 1,305 tests passed and 2 tests skipped in the latest verified full-suite run on 2026-12-02 (85.01 seconds), using `python -m pytest -q`.
+- **Local repository test suite:** 3,047 tests passed and 29 tests skipped in the latest recorded full-suite run (327.28 seconds), using `python -m pytest tests -q`.
 - **Wheel build and archive inspection:** The `praman-0.1.0` wheel was built successfully, and its required package modules and metadata were verified.
 - **Source-distribution build and archive inspection:** The `praman-0.1.0` source distribution was built successfully, and its required package modules, documentation, and tests were verified.
 - **Isolated installation:** The wheel and source distribution were installed separately into independent Python 3.12 virtual environments. Required module imports resolved from each environment's `site-packages`, pytest discovered the installed `praman-0.1.0` plugin, and dependency checks passed.
@@ -483,8 +490,8 @@ The workflow at `.github/workflows/ci.yml` runs on GitHub-hosted Ubuntu 24.04 ru
 
 The workflow contains two jobs:
 
-- **Python and Playwright tests:** Runs the full pytest suite with Python 3.12 and 3.13, installs Chromium, and uploads PRAMAN test evidence.
-- **Build and verify distributions:** Uses Python 3.12 to build the wheel and source distribution, checks the source archive, installs each distribution into a separate virtual environment, verifies installed imports and pytest plugin discovery, and runs external-client smoke tests against both installed distributions.
+- **Python and Playwright tests:** Runs the full pytest suite on GitHub-hosted Ubuntu 24.04 runners with Python 3.12 and 3.13, installs Chromium, and uploads PRAMAN test reports and failure evidence when the job fails.
+- **Build and verify distributions:** Uses Python 3.12 to build the wheel and source distribution, validates the source archive, installs each distribution into an independent virtual environment, verifies core and Phase 6 package imports, checks pytest plugin discovery and the `praman-ai` CLI, confirms that the core installation does not require the optional OpenAI SDK, and runs external-client smoke tests against both installed distributions.
 
 The current workflow has passed local structural and embedded-script checks. A successful run on an earlier commit does not automatically verify subsequent changes. The current workflow still requires a hosted GitHub Actions run before its CI results can be described as verified.
 
@@ -497,17 +504,27 @@ praman/
 |-- .github/
 |   `-- workflows/
 |       `-- ci.yml
+|-- docs/
+|   `-- architecture/
+|       `-- phase-6.5-execution-backend-security.md
 |-- framework/
-|   |-- api/                  # API client, authentication, and validation
+|   |-- agents/                # AI QA agent and planning
+|   |-- api/                   # API client, authentication, and validation
+|   |-- approval/              # Human approval and authorization foundations
+|   |-- audit/                 # Audit records and integrity controls
 |   |-- browser/
-|   |   |-- components/       # Reusable browser components
-|   |   |-- pages/            # Page objects
-|   |   `-- session.py        # Browser session and context management
+|   |   |-- components/        # Reusable browser components
+|   |   |-- pages/             # Page objects
+|   |   `-- session.py         # Browser session and context management
 |   |-- compatibility/        # Version negotiation and compatibility policies
 |   |-- config/               # Configuration sources, settings, and resolution
 |   |-- contracts/            # Framework interfaces and capability contracts
 |   |-- data/                 # Environment-specific test-data loading
+|   |-- execution/            # Execution authorization and worker foundations
+|   |   `-- worker/            # Worker orchestration and runtime inspection
+|   |-- knowledge/            # Knowledge ingestion, chunking, and retrieval
 |   |-- reporting/            # Test evidence and sensitive-data redaction
+|   |-- repository/           # Repository inspection and snapshot verification
 |   |-- http_headers.py       # HTTP header utilities
 |   |-- pytest_plugin.py      # Pytest fixtures and plugin integration
 |   `-- __init__.py
@@ -527,18 +544,19 @@ Individual files and local development artifacts may vary. The `framework` packa
 
 ## Development scope and roadmap
 
-PRAMAN is an evolving framework, not a claim of a fully autonomous enterprise QA platform. Its current focus is a testable foundation for browser automation, configuration management, and extensible integration contracts.
+PRAMAN is an evolving framework, not a claim of a fully autonomous enterprise QA platform. Its current implementation provides foundations for browser automation, API testing, configuration management, evidence reporting, repository inspection, knowledge retrieval, AI-assisted planning, approval, audit, and controlled execution.
 
-Potential future development includes:
+The next development priorities include:
 
-- Evidence-grounded AI analysis of test failures.
-- AI-assisted test creation.
-- Suggested code changes with human review.
-- Controlled reruns and approval workflows.
-- Integrations with source-control, issue-tracking, notification, and artifact-storage systems.
-- Improved client installation, packaging, and release workflows.
+- **Production execution backend:** Implement and independently validate a production-grade execution backend with enforceable workload isolation and resource controls.
+- **Security verification:** Expand adversarial testing, Linux integration testing, runtime verification, and security evidence for execution boundaries.
+- **AI-assisted test engineering:** Develop evidence-grounded test creation, test improvement, and suggested code changes with human review.
+- **Controlled execution lifecycle:** Extend approval, authorization, execution, and audit foundations into a fully verified end-to-end workflow.
+- **External integrations:** Add carefully controlled integrations with source-control, issue-tracking, notification, and artifact-storage systems.
+- **Installation and release maturity:** Improve cross-platform compatibility, independent installation verification, hosted CI coverage, documentation, and release processes.
+- **Real-world validation:** Conduct pilot usage and collect feedback before making broader professional or enterprise-readiness claims.
 
-These items remain part of the roadmap until their implementation and behavior have been completed and independently verified.
+These are development priorities, not claims that the capabilities are already complete. Each area must be implemented, tested, and independently verified before being described as production-ready.
 
 ## Contributing
 

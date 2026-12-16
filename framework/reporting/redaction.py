@@ -85,7 +85,7 @@ _AUTHORIZATION_ASSIGNMENT_RE = re.compile(
         ["']?
         \s*[:=]\s*
     )
-    (?!Bearer\b|Basic\b|\[REDACTED\])
+    (?!["']?(?:Bearer\b|Basic\b|\[REDACTED\]))
     (?:"[^"]*"|'[^']*'|[^\s,;&}\]]+)
     """,
     re.IGNORECASE | re.VERBOSE,
@@ -101,6 +101,20 @@ _BASIC_AUTH_RE = re.compile(
     r'(\bAuthorization\s*:\s*)Basic\s+[^\r\n]+',
     re.IGNORECASE,
 )
+
+_BASIC_AUTH_ASSIGNMENT_RE = re.compile(
+    r"""
+    (
+        ["']?
+        \bauthorization\b
+        ["']?
+        \s*[:=]\s*
+    )
+    (?:"(Basic\s+[^"]*)"|'(Basic\s+[^']*)'|(Basic\s+[^\s,;&}\]]+))
+    """,
+    re.IGNORECASE | re.VERBOSE,
+)
+
 
 _COOKIE_HEADER_RE = re.compile(
     r'(\b(?:Cookie|Set-Cookie)\s*:\s*)[^\r\n]+',
@@ -205,6 +219,19 @@ def redact_sensitive_data(text: str) -> str:
     # Handle authentication schemes before generic assignments.
     text = _BASIC_AUTH_RE.sub(
         lambda match: match.group(1) + _REDACTED,
+        text,
+    )
+    text = _BASIC_AUTH_ASSIGNMENT_RE.sub(
+        lambda match: (
+            match.group(1)
+            + (
+                f'"{_REDACTED}"'
+                if match.group(2) is not None
+                else f"'{_REDACTED}'"
+                if match.group(3) is not None
+                else _REDACTED
+            )
+        ),
         text,
     )
 
