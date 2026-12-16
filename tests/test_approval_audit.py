@@ -921,6 +921,79 @@ def test_sqlite_consumption_rolls_back_authorization_event_on_failure(
         assert journal.get_approval_record(record.record_id) == record
 
 
+def test_sqlite_consumption_rolls_back_on_keyboard_interrupt(
+    tmp_path,
+    monkeypatch,
+):
+    approval_engine, _ = make_engine()
+    database_path = tmp_path / "consumption-interrupted.db"
+
+    policy = ApprovalPolicy(
+        version="1.0",
+        max_request_lifetime_seconds=900,
+        allowed_identity_providers=("test-provider",),
+        require_rejection_reason=True,
+    )
+
+    with SQLiteAuditJournal(
+        database_path,
+        clock=lambda: NOW,
+    ) as journal:
+        audited_engine = AuditedApprovalEngine(
+            approval_engine,
+            journal,
+        )
+
+        record = audited_engine.submit_decision(
+            make_request(),
+            "approved",
+        )
+
+        original_verify_database = journal._verify_database
+        verification_calls = 0
+
+        def interrupt_before_commit():
+            nonlocal verification_calls
+            verification_calls += 1
+
+            if verification_calls == 2:
+                raise KeyboardInterrupt(
+                    "simulated interruption before commit"
+                )
+
+            return original_verify_database()
+
+        monkeypatch.setattr(
+            journal,
+            "_verify_database",
+            interrupt_before_commit,
+        )
+
+        with pytest.raises(
+            KeyboardInterrupt,
+            match="simulated interruption before commit",
+        ):
+            journal.consume_approval(
+                approval_record_id=record.record_id,
+                manifest_fingerprint="c" * 64,
+                repository_fingerprint="b" * 64,
+                repository_revision="a" * 40,
+                policy=policy,
+            )
+
+        # The interrupted transaction must be fully rolled back.
+        assert journal._connection.in_transaction is False
+        assert journal.event_count == 1
+
+        consumption_count = journal._connection.execute(
+            "SELECT COUNT(*) FROM approval_consumptions"
+        ).fetchone()[0]
+
+        assert consumption_count == 0
+        assert journal.get_approval_record(record.record_id) == record
+        assert journal.verify() is True
+
+
 def test_sqlite_allows_only_one_concurrent_approval_consumption(
     tmp_path,
 ):

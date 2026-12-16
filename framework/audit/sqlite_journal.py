@@ -306,7 +306,7 @@ class SQLiteAuditJournal:
 
             self._initialize_database()
 
-        except Exception:
+        except BaseException:
             connection = getattr(self, "_connection", None)
 
             if connection is not None:
@@ -364,7 +364,7 @@ class SQLiteAuditJournal:
             yield
             self._connection.execute("COMMIT")
 
-        except Exception:
+        except BaseException:
             if self._connection.in_transaction:
                 self._connection.execute("ROLLBACK")
             raise
@@ -669,7 +669,7 @@ class SQLiteAuditJournal:
 
                 self._connection.execute("COMMIT")
 
-            except Exception:
+            except BaseException:
                 if self._connection.in_transaction:
                     self._connection.execute("ROLLBACK")
                 raise
@@ -1207,7 +1207,7 @@ class SQLiteAuditJournal:
                 self._connection.execute("COMMIT")
                 return entry
 
-            except Exception:
+            except BaseException:
                 if self._connection.in_transaction:
                     self._connection.execute("ROLLBACK")
                 raise
@@ -1294,7 +1294,7 @@ class SQLiteAuditJournal:
                 self._connection.execute("COMMIT")
                 return entry
 
-            except Exception:
+            except BaseException:
                 if self._connection.in_transaction:
                     self._connection.execute("ROLLBACK")
                 raise
@@ -1424,7 +1424,7 @@ class SQLiteAuditJournal:
                 self._connection.execute("COMMIT")
                 return entry
 
-            except Exception:
+            except BaseException:
                 if self._connection.in_transaction:
                     self._connection.execute("ROLLBACK")
                 raise
@@ -1646,7 +1646,7 @@ class SQLiteAuditJournal:
                 self._connection.execute("COMMIT")
                 return consumption
 
-            except Exception:
+            except BaseException:
                 if self._connection.in_transaction:
                     self._connection.execute("ROLLBACK")
                 raise

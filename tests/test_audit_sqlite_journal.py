@@ -360,6 +360,55 @@ def test_capacity_limit_rejects_additional_events(tmp_path):
         assert journal.verify() is True
 
 
+def test_append_rolls_back_on_keyboard_interrupt_before_commit(
+    tmp_path,
+):
+    path = tmp_path / "append-interrupt.db"
+
+    class InterruptOnCommit:
+        def __init__(self, connection):
+            self._connection = connection
+
+        def execute(self, sql, *args, **kwargs):
+            if sql.strip().upper() == "COMMIT":
+                raise KeyboardInterrupt(
+                    "simulated interruption before commit"
+                )
+
+            return self._connection.execute(sql, *args, **kwargs)
+
+        def __getattr__(self, name):
+            return getattr(self._connection, name)
+
+    with SQLiteAuditJournal(path) as journal:
+        original = journal.append(make_event())
+        original_snapshot = journal.snapshot()
+        connection = journal._connection
+
+        journal._connection = InterruptOnCommit(connection)
+
+        try:
+            with pytest.raises(
+                KeyboardInterrupt,
+                match="simulated interruption before commit",
+            ):
+                journal.append(make_event())
+        finally:
+            journal._connection = connection
+
+        assert connection.in_transaction is False
+        assert journal.snapshot() == original_snapshot
+        assert journal.event_count == 1
+        assert journal.verify() is True
+
+        subsequent = journal.append(make_event())
+
+        assert subsequent.sequence == 2
+        assert subsequent.previous_hash == original.event_hash
+        assert journal.event_count == 2
+        assert journal.verify() is True
+
+
 def test_reopening_with_capacity_below_existing_count_is_rejected(
     tmp_path,
 ):
