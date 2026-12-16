@@ -411,6 +411,8 @@ def test_build_manifest_preserves_git_executable_mode(tmp_path):
         encoding="utf-8",
     )
 
+    executable_file.chmod(0o755)
+
     run_git(root, "add", "tools/run.py")
     run_git(root, "update-index", "--chmod=+x", "tools/run.py")
     run_git(root, "commit", "-m", "Add executable test file")

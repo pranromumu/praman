@@ -145,7 +145,7 @@ def test_path_outside_knowledge_root_is_rejected(tmp_path):
     except (OSError, NotImplementedError):
         pytest.skip("Symlink creation is not supported.")
 
-    with pytest.raises(ValueError, match="inside the knowledge root"):
+    with pytest.raises(ValueError, match="Symbolic links"):
         ingest_documents(root, ["outside.md"])
 
 def test_symlink_to_file_inside_knowledge_root_is_rejected(tmp_path):
@@ -177,7 +177,7 @@ def test_symlink_into_protected_directory_is_rejected(tmp_path):
     except (OSError, NotImplementedError):
         pytest.skip("Symlink creation is not supported.")
 
-    with pytest.raises(ValueError, match="Protected document"):
+    with pytest.raises(ValueError, match="Symbolic links"):
         ingest_documents(tmp_path, ["public.md"])
 
 

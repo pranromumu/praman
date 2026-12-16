@@ -185,6 +185,57 @@ class RepositoryVerifier:
                 "A selected test file has unsupported Git index flags."
             )
 
+    def _validate_test_file_tree_entry(
+        self,
+        repository_root: Path,
+        revision: str,
+        test_path: str,
+    ) -> None:
+        """Require the approved Git tree to contain a regular file."""
+
+        output = self._run_git(
+            repository_root,
+            (
+                "ls-tree",
+                "-z",
+                revision,
+                "--",
+                f":(literal){test_path}",
+            ),
+        )
+
+        entries = output.split(b"\x00")
+
+        if len(entries) != 2 or entries[1] != b"":
+            raise PermissionError(
+                "A test path is not an exact tracked Git entry."
+            )
+
+        try:
+            metadata, returned_path = entries[0].split(b"\t", 1)
+            mode, object_type, object_hash = metadata.decode(
+                "ascii",
+                errors="strict",
+            ).split(" ")
+            returned_path_text = returned_path.decode(
+                "utf-8",
+                errors="strict",
+            )
+        except (ValueError, UnicodeDecodeError) as exc:
+            raise ValueError(
+                "Git returned an invalid test entry."
+            ) from exc
+
+        if (
+            returned_path_text != test_path
+            or mode not in {"100644", "100755"}
+            or object_type != "blob"
+            or not _SHA_PATTERN.fullmatch(object_hash)
+        ):
+            raise PermissionError(
+                "A test path is not a regular tracked Git file."
+            )
+
     def _validate_working_tree_content(
         self,
         repository_root: Path,
@@ -559,6 +610,12 @@ class RepositoryVerifier:
             raise PermissionError("Git working tree is not clean.")
 
         for test_path in validated_paths:
+            self._validate_test_file_tree_entry(
+                repository_root,
+                revision,
+                test_path,
+            )
+
             self._validate_working_tree_test_file(
                 repository_root,
                 test_path,

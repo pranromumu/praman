@@ -483,7 +483,7 @@ class TestLinuxExecutableInspection:
                 "not an ELF executable\n",
                 encoding="utf-8",
             )
-            executable.chmod(0o755)
+            executable.chmod(0o555)
 
             with pytest.raises(
                 HostRuntimeInspectionError,

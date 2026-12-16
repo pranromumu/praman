@@ -272,11 +272,14 @@ def test_repository_root_symlink_is_rejected(tmp_path):
 
 
 def test_directory_symlinks_are_not_traversed(tmp_path):
+    repository_root = tmp_path / "repository"
+    repository_root.mkdir()
+
     external_root = tmp_path / "external"
     external_root.mkdir()
     create_file(external_root, "outside.py")
 
-    link_directory = tmp_path / "linked"
+    link_directory = repository_root / "linked"
 
     try:
         link_directory.symlink_to(
@@ -286,27 +289,29 @@ def test_directory_symlinks_are_not_traversed(tmp_path):
     except (OSError, NotImplementedError):
         pytest.skip("Directory symlink creation is unavailable.")
 
-    create_file(tmp_path, "inside.py")
+    create_file(repository_root, "inside.py")
 
-    results = discover_repository_files(tmp_path)
+    results = discover_repository_files(repository_root)
 
     discovered_paths = {item.relative_path for item in results}
 
     assert discovered_paths == {"inside.py"}
 
-
 def test_file_symlinks_are_not_discovered(tmp_path):
+    repository_root = tmp_path / "repository"
+    repository_root.mkdir()
+
     external_file = tmp_path / "external.py"
     external_file.write_text("outside", encoding="utf-8")
 
-    link_file = tmp_path / "linked.py"
+    link_file = repository_root / "linked.py"
 
     try:
         link_file.symlink_to(external_file)
     except (OSError, NotImplementedError):
         pytest.skip("File symlink creation is unavailable.")
 
-    results = discover_repository_files(tmp_path)
+    results = discover_repository_files(repository_root)
 
     assert results == ()
 
