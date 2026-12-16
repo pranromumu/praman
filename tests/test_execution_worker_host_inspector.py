@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import selectors
 import stat
 import subprocess
 import sys
@@ -454,6 +455,45 @@ class TestLinuxExecutableInspection:
             "The descendant survived process-group cleanup."
         )
 
+    def test_terminates_descendant_when_inspection_is_interrupted(
+        self,
+        compiled_runsc_descendant_helper,
+        monkeypatch,
+    ):
+        inspector = make_inspector(timeout_seconds=5)
+
+        real_selector = selectors.DefaultSelector
+
+        class InterruptingSelector(real_selector):
+            def select(self, timeout=None):
+                time.sleep(0.1)
+                raise KeyboardInterrupt("test interruption")
+
+        monkeypatch.setattr(
+            "framework.execution.worker.host_inspector.selectors.DefaultSelector",
+            InterruptingSelector,
+        )
+
+        with pytest.raises(
+            KeyboardInterrupt,
+            match="test interruption",
+        ):
+            inspector.inspect(
+                "docker-daemon-123",
+                str(compiled_runsc_descendant_helper),
+            )
+
+        marker = (
+            compiled_runsc_descendant_helper.parent
+            / "child-survived.marker"
+        )
+
+        time.sleep(2.5)
+
+        assert not marker.exists(), (
+            "The descendant survived process-group cleanup after interruption."
+        )
+
     def test_rejects_symlink_executable(
         self,
         compiled_runsc_helper,
@@ -528,6 +568,26 @@ class TestLinuxExecutableInspection:
         with pytest.raises(
             HostRuntimeInspectionError,
             match="unsafe write permissions",
+        ):
+            LinuxHostGVisorRuntimeInspector._open_verified_executable(
+                str(compiled_runsc_helper)
+            )
+
+    @pytest.mark.parametrize(
+        "privilege_bit",
+        [stat.S_ISUID, stat.S_ISGID],
+        ids=["setuid", "setgid"],
+    )
+    def test_rejects_privilege_transition_bits(
+        self,
+        compiled_runsc_helper,
+        privilege_bit,
+    ):
+        compiled_runsc_helper.chmod(0o555 | privilege_bit)
+
+        with pytest.raises(
+            HostRuntimeInspectionError,
+            match="unsafe privilege bits",
         ):
             LinuxHostGVisorRuntimeInspector._open_verified_executable(
                 str(compiled_runsc_helper)

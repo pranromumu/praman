@@ -264,6 +264,11 @@ class LinuxHostGVisorRuntimeInspector:
                     "Runtime executable has unsafe write permissions."
                 )
 
+            if metadata.st_mode & (stat.S_ISUID | stat.S_ISGID):
+                raise HostRuntimeInspectionError(
+                    "Runtime executable has unsafe privilege bits."
+                )
+
             if metadata.st_uid not in (0, os.geteuid()):
                 raise HostRuntimeInspectionError(
                     "Runtime executable has an untrusted owner."
@@ -411,16 +416,19 @@ class LinuxHostGVisorRuntimeInspector:
 
             return match.group(1)
 
-        except HostRuntimeInspectionError:
-            raise
-
-        except Exception:
+        except BaseException as exc:
             if process is not None:
                 self._terminate_process(process)
 
-            raise HostRuntimeInspectionError(
-                "Runtime version inspection failed."
-            ) from None
+            if isinstance(exc, HostRuntimeInspectionError):
+                raise
+
+            if isinstance(exc, Exception):
+                raise HostRuntimeInspectionError(
+                    "Runtime version inspection failed."
+                ) from None
+
+            raise
 
         finally:
             selector.close()
